@@ -1,0 +1,35 @@
+---
+description: Version, commit, push and open the GitLab MR for changes in this agentic-config repo (ai/<version> branch + CHANGELOG section). Use whenever changes in this repo are ready to ship.
+---
+
+## Pick the version
+1. `git fetch origin --prune`.
+2. Released version = the highest `## X.Y.Z` heading in `git show origin/main:CHANGELOG.md`.
+   If main has no CHANGELOG yet, treat `0.1.0` as released.
+3. Candidate = released version with the patch number + 1.
+4. If `origin/ai/<candidate>` (or the older `origin/wip/<candidate>`) exists:
+   - already merged into main (`git merge-base --is-ancestor origin/<that branch> origin/main`,
+     or main's CHANGELOG already has `## <candidate>`): bump the patch again and repeat;
+   - not merged: reuse that branch and version (add to its open MR).
+5. If the change is large (new plugin, breaking change to agents/hooks/settings, renamed
+   things consumers depend on), ask the user whether it should be a minor or major
+   bump (e.g. `0.2.0` or `1.0.0`) before going on.
+
+## Record it
+- `CHANGELOG.md`: add or extend `## <version> - <YYYY-MM-DD>` at the top with one line per change.
+- Set `version` in every changed plugin's `.claude-plugin/plugin.json` to `<version>`
+  (installed copies only update when it changes).
+- Run `claude plugin validate .` (or `npx -y @anthropic-ai/claude-code plugin validate .`)
+  and fix errors.
+
+## Ship it
+- Branch `ai/<version>` (create from `origin/main`, or check out the existing one).
+- Commit messages start with `AI-ed: `.
+- Push and open/update the MR:
+  `git push -u origin ai/<version> -o merge_request.create -o merge_request.target=main -o merge_request.title="AI-ed: <version> <summary>" -o merge_request.description="<html>"`
+- `<html>` is one line (push options can't contain newlines):
+  `<h3>Summary</h3><ul><li>…one per CHANGELOG line…</li></ul><h3>Changed files</h3><ul><li><code>M path</code></li>…</ul>`
+  built from this version's CHANGELOG section and `git diff --name-status origin/main...HEAD`.
+  Re-send it on every push so the MR stays current.
+- The Summary ends with `<p>AI-assisted change (ai/ branch, AI-ed: title).</p>`.
+- Report the MR URL from the push output. Never merge; the user merges.

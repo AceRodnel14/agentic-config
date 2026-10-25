@@ -1,0 +1,34 @@
+{
+  "name": "platform-std",
+  "displayName": "Platform Standards",
+  "version": "0.1.3",
+  "description": "Shared standards, agents (reviewer, rea, backend, frontend, infra), an agent-team launcher, git/MR guard rails and project-context checkpointing",
+  "author": {
+    "name": "TODO-owner-name"
+  },
+  "keywords": ["standards", "agents", "agent-teams", "context", "esp32"],
+  "userConfig": {
+    "context_repo_path": {
+      "type": "directory",
+      "title": "agentic-config checkout",
+      "description": "Local path to your clone of this agentic-config repo. Project context files are written to <path>/context/",
+      "required": true
+    },
+    "checkpoint_pct": {
+      "type": "number",
+      "title": "Checkpoint threshold (%)",
+      "description": "Context-window usage at which Claude is told to save project context",
+      "default": 40,
+      "min": 5,
+      "max": 95
+    },
+    "context_window_tokens": {
+      "type": "number",
+      "title": "Context window size (tokens)",
+      "description": "Used to compute the percentage. 200000 by default; set 1000000 if you run a 1M-context model",
+      "default": 200000,
+      "min": 100000,
+      "max": 1000000
+    }
+  }
+}

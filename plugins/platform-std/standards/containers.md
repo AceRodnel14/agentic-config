@@ -1,0 +1,36 @@
+# Containers, Compose and Kubernetes
+
+## Images
+- Multi-stage Dockerfile: build stage, then a minimal runtime stage
+  (distroless or alpine/scratch for Go). Run as non-root.
+- Pin base images by tag (and digest where practical); base images must be multi-arch.
+- `.dockerignore` excludes `.git`, tests, docs, local env files and build caches.
+- Builds are multi-arch (`linux/amd64,linux/arm64`). Images are pushed to Docker Hub
+  by the existing GitLab CI pipeline, not from this machine.
+- `HEALTHCHECK` or an HTTP health endpoint the orchestrator can probe.
+
+## Local development and testing
+- Each app repo has a `docker-compose.yml` for a quick build and run, including any
+  dev database. `.env.example` documents variables; real `.env` files are git-ignored.
+- Test image builds locally with `docker build` / `docker buildx build`.
+- Isolate every test stack: a unique project name (`docker compose -p <repo>-test ...`),
+  its own network and named volumes, and no fixed host ports unless needed
+  (let Docker pick, or use a port that isn't already taken).
+- Never stop, modify or reuse containers, networks or volumes you didn't create.
+- Tear down when done: `docker compose -p <repo>-test down -v`.
+
+## Kubernetes
+- Production runs on the user's Kubernetes. Manifests live in the separate
+  `kubernetes-manifests` repository, not in the app repo; propose changes there through
+  its own MR. Before writing manifests, read its context file
+  (`context/kubernetes-manifests.md` in agentic-config) and start from its `template/`
+  folder: default is autoscaling + HTTPS, unless the app is on its known-exceptions list.
+- It is an infra repo mirrored to GitHub with substitutions: see gitlab-ci.md.
+- Every workload: resource requests/limits, liveness/readiness probes,
+  `securityContext` (non-root, read-only root filesystem where possible).
+- No arch `nodeSelector`/affinity; rely on multi-arch images.
+- Secrets come from Kubernetes Secrets or a secret manager, never from manifests in git.
+
+## LXC (Proxmox)
+- Follow the Proxmox community helper-script conventions; document what was changed
+  on the container so it can be rebuilt.

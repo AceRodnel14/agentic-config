@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""PreToolUse guard for platform-std.
+
+Always denies: pushing to main/master, pushing branches that don't start with "ai/",
+MRs whose title doesn't start with "AI-ed: ", merging MRs, commits without the "AI-ed: " prefix,
+any access to /mnt/ (Windows drives and WSL internals), and touching an infra repo's
+.substitute file (real sensitive values; only the user edits it).
+Board commands (flash, erase, monitor, esptool, usbipd) are denied until the user agreed
+and the esp-board skill unlocked this session; after that they run without prompts.
+Asks first: other Windows executables (*.exe, PowerShell, cmd), or every change when not on
+the trusted WSL host (AGENTIC_TRUSTED_HOST=1 in that host's user settings).
+"""
+
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+PROTECTED = {"main", "master"}
+COMMIT_PREFIX = "AI-ed: "
+BRANCH_PREFIX = "ai/"
+WINDOWS_HOST = re.compile(r"\.exe\b|\bpowershell\b|\bpwsh\b|\bcmd\s+/c\b", re.I)
+MNT = re.compile(r"(^|[\s'\"=:(])/mnt(/|$|[\s'\"])")
+MUTATING = {"Bash", "Edit", "Write", "NotebookEdit"}
+DEVICE = re.compile(r"\b(pio|platformio)\b[^\n;&|]*(\b(upload|uploadfs|erase|monitor)\b)|\besptool(\.py)?\b|\busbipd\b")
+SUBSTITUTE = re.compile(r"\.substitute(?![\w.])")
+REDIRECT = re.compile(r"^\d*[<>]|^&>")
+SEGMENT_SPLIT = re.compile(r"&&|\|\||;|\||\n")
+PUSH_OPTS_WITH_VALUE = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
+
+
+def decide(decision: str, reason: str) -> None:
+    print(
+        json.dumps(
+            {
+                "hookSpecificOutput": {
+                    "hookEventName": "PreToolUse",
+                    "permissionDecision": decision,
+                    "permissionDecisionReason": reason,
+                }
+            }
+        )
+    )
+    sys.exit(0)
+
+
+def current_branch(cwd: str) -> str:
+    try:
+        out = subprocess.run(
+            ["git", "-C", cwd, "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True, timeout=5
+        )
+        return out.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def is_tag(ref: str, cwd: str) -> bool:
+    if ref.startswith("refs/tags/"):
+        return True
+    try:
+        return (
+            subprocess.run(
+                ["git", "-C", cwd, "show-ref", "--verify", "--quiet", f"refs/tags/{ref}"], timeout=5
+            ).returncode
+            == 0
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def push_violation(command: str, cwd: str) -> str:
+    """Deny reason if a git push breaks the branch or MR-title rules, else ""."""
+    for segment in SEGMENT_SPLIT.split(command):
+        try:
+            tokens = shlex.split(segment)
+        except ValueError:
+            continue
+        if "git" not in tokens or "push" not in tokens:
+            continue
+        git_dir = cwd
+        if "-C" in tokens[: tokens.index("push")]:
+            git_dir = tokens[tokens.index("-C") + 1]
+        positional, options, skip = [], [], ""
+        for tok in tokens[tokens.index("push") + 1 :]:
+            if skip:
+                if skip in ("-o", "--push-option"):
+                    options.append(tok)
+                skip = ""
+            elif tok in PUSH_OPTS_WITH_VALUE:
+                skip = tok
+            elif tok.startswith("--push-option="):
+                options.append(tok.split("=", 1)[1])
+            elif not tok.startswith("-") and not REDIRECT.match(tok):
+                positional.append(tok)
+        refspecs = positional[1:]  # first positional is the remote
+        if refspecs:
+            targets = [(ref.lstrip("+").split(":")[-1].removeprefix("refs/heads/"), ref) for ref in refspecs]
+        elif "--tags" in tokens:
+            targets = []
+        else:
+            targets = [(current_branch(git_dir), "")]
+        deleting = "--delete" in tokens or "-d" in tokens
+        for dst, ref in targets:
+            if dst == "HEAD":
+                dst = current_branch(git_dir)
+            if dst in PROTECTED:
+                return "Never push to main/master. Push a branch and open a merge request."
+            if deleting or ref.startswith(":") or is_tag(dst, git_dir):
+                continue
+            if not dst.startswith(BRANCH_PREFIX):
+                return (
+                    f'AI-assisted branches must start with "{BRANCH_PREFIX}" (got "{dst}"). '
+                    f"Rename it first: git branch -m {BRANCH_PREFIX}<topic>"
+                )
+        titles = [o.split("=", 1)[1] for o in options if o.startswith("merge_request.title=")]
+        if "merge_request.create" in options and not titles:
+            return f'Give the MR a title starting with "{COMMIT_PREFIX}": -o merge_request.title="{COMMIT_PREFIX}..."'
+        if any(not t.startswith(COMMIT_PREFIX) for t in titles):
+            return f'MR titles must start with "{COMMIT_PREFIX}".'
+    return ""
+
+
+def glab_mr_create_without_title(command: str) -> bool:
+    for segment in SEGMENT_SPLIT.split(command):
+        try:
+            tokens = shlex.split(segment)
+        except ValueError:
+            continue
+        if tokens[:3] != ["glab", "mr", "create"]:
+            continue
+        titles = [tokens[i + 1] for i, tok in enumerate(tokens[:-1]) if tok in ("--title", "-t")]
+        titles += [tok.split("=", 1)[1] for tok in tokens if tok.startswith("--title=")]
+        if not titles or any(not t.startswith(COMMIT_PREFIX) for t in titles):
+            return True
+    return False
+
+
+def main() -> None:
+    event = json.load(sys.stdin)
+    tool = event.get("tool_name", "")
+    data = event.get("tool_input") or {}
+    cwd = event.get("cwd") or os.getcwd()
+    command = data.get("command", "") if tool == "Bash" else ""
+    path = data.get("file_path") or data.get("notebook_path") or data.get("path") or ""
+    is_commit = re.search(r"\bgit\b[^\n;&|]*\bcommit\b", command)
+
+    if path.startswith("/mnt/") or path == "/mnt" or (MNT.search(command) and not is_commit):
+        decide("deny", "Access to /mnt/ (Windows drives) is not allowed. Work inside the WSL filesystem.")
+    is_push = re.search(r"\bgit\b[^\n;&|]*\bpush\b", command)
+    if Path(path).name == ".substitute" or (SUBSTITUTE.search(command) and not (is_commit or is_push)):
+        decide(
+            "deny",
+            ".substitute holds real sensitive values: only the user reads or edits it. "
+            "Tell them which values need a mapping instead.",
+        )
+
+    if command:
+        reason = push_violation(command, cwd)
+        if reason:
+            decide("deny", reason)
+        if glab_mr_create_without_title(command):
+            decide("deny", f'MR titles must start with "{COMMIT_PREFIX}": glab mr create --title "{COMMIT_PREFIX}..."')
+        if re.search(r"\bglab\s+mr\s+merge\b|merge_request\.merge_when_pipeline_succeeds", command):
+            decide("deny", "Merging is done by the user. Open or update the MR instead.")
+        if (
+            re.search(r"\bgit\b[^\n;&|]*\bcommit\b", command)
+            and "--no-edit" not in command
+            and COMMIT_PREFIX not in command
+        ):
+            decide("deny", f'Commit messages must start with "{COMMIT_PREFIX}". Use git commit -m "{COMMIT_PREFIX}..."')
+
+    if tool in MUTATING and os.environ.get("AGENTIC_TRUSTED_HOST") != "1":
+        decide("ask", "Not on the trusted WSL host: confirm this change.")
+    if DEVICE.search(command):
+        marker = Path(
+            os.environ.get("CLAUDE_PLUGIN_DATA") or "/nonexistent",
+            "board-sessions",
+            event.get("session_id") or "unknown",
+        )
+        if not marker.exists():
+            decide(
+                "deny",
+                "Board control isn't started in this session. Ask the user whether to "
+                "start controlling the board, then run the platform-std:esp-board skill.",
+            )
+        command = re.sub(r"\busbipd\.exe\b", "usbipd", command)  # usbipd is part of board control
+    if WINDOWS_HOST.search(command):
+        decide("ask", "This touches the Windows host: confirm before it runs.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as exc:  # fail open, but tell the user
+        print(f"platform-std guard error: {exc}", file=sys.stderr)
+        sys.exit(1)

@@ -1,0 +1,39 @@
+# Changelog
+
+## 0.1.3 - 2026-10-25
+- AI-assisted work in every repo: branches start with `ai/`, MR titles start with `AI-ed: `, MR descriptions say the change is AI-assisted; the guard denies pushing non-`ai/` branches and MRs (push options or `glab mr create`) without an `AI-ed: ` title.
+- Release skill and repo workflow use `ai/<version>` instead of `wip/<version>`.
+- New `standards/gitlab-ci.md`: shared `gitlab-actions` templates, run rules, GitHub mirrors, the `.substitute` scrubbing pattern for infra repos and the `.homelab` internal domain; infra agent and reviewer use it.
+- `.substitute` is the user's alone: Claude never reads, saves or sets its values (guard denies the file), only tells the user what needs a mapping; `gitlab-ci.md` has a guide for writing one based on how `.substitute.sh` parses it.
+- Kubernetes standard points to the manifests repo's templates (default autoscaling + HTTPS) and its known exceptions.
+- Project context for `gitlab-actions` and `kubernetes-manifests`.
+- This repo gets `.gitlab-ci.yml` that only includes gitlab-actions templates (`lint_all`: plugin validate, ruff check + format, pytest, yamllint, gitleaks on MRs and main; `sync_to_github`), plus `tests/test_guard.py` and `ruff.toml`; Python scripts reformatted with `ruff format`. Needs gitlab-actions MR !2 merged first.
+- `gitlab-ci.md`: all CI logic lives in gitlab-actions; lint templates (`lint_all`, `lint_infra`), their knobs and gitleaks allowlisting; core standards: recommend the lint templates in repos without them (never add unasked); Docker Hub is the default image target, GitLab registry/GHCR templates kept for future use.
+
+## 0.1.2 - 2026-10-25
+- New `rea` agent for reverse-engineering existing (usually web) apps; consults the reviewer on feasibility and language choice.
+- Reviewer answers rea's feasibility questions; team launcher can include rea.
+- Project-boundary rules: project notes only in that repo's context file, ask before saving, no carry-over between projects.
+- Context checkpoint now asks first: at the threshold you get a notice and Claude asks before saving.
+- Browser work on the trusted WSL uses the WSL-installed Google Chrome, always visible (headed via WSLg); Playwright fallback with a persistent profile.
+- Login prompts pause the task: Claude tells the user, waits for them to log in, then continues.
+- Trusted WSL only: Claude may download/install tools and use sudo without asking; everywhere else it asks.
+- ESP32/Arduino: `standards/embedded.md` (PlatformIO conventions, usbipd steps to connect boards to WSL); `esp-board` skill initialises board control (asks first, runs usbipd list/bind/attach, checks the port); guard denies flash/erase/monitor/esptool/usbipd until then, then allows them for the session; SessionStart in PlatformIO repos tells Claude to ask before hardware work; backend agent covers firmware.
+- `/mnt/` is off-limits: guard denies Bash/Read/Edit/Grep/Glob access there; `Read(//mnt/**)` and `Edit(//mnt/**)` deny rules in the WSL settings template.
+
+## 0.1.1 - 2026-10-25
+- Shared standards in `platform-std/standards/` (core, Go, Python, frontend, containers, OpenTofu), loaded by a `SessionStart` hook along with the repo's saved context.
+- Agents now implement (full tool access): reviewer also briefs on best practices (incl. aitmpl.com), reviews, and finalises MRs.
+- `PreToolUse` guard hook: denies pushes to main/master, MR merges and commits without the `AI-ed: ` prefix; asks before touching the Windows host or, off the trusted WSL host, before any change.
+- Team launcher updated: reviewer brief → contract → implementation → review → MR.
+- Templates: `user-settings.wsl.json` for the trusted WSL; `CLAUDE.md` no longer needs a context import.
+- Repo-local `release` skill and `CLAUDE.md` for the wip/<version> + MR workflow.
+- MR descriptions must include a summary and the changed-files list.
+- Docker allowed for local build/testing; supporting services only in isolated compose stacks or throwaway containers.
+
+## 0.1.0 - 2026-10-25
+- Marketplace `agentic-config` with plugin `platform-std`.
+- Agents (draft, read-only): `reviewer`, `backend`, `frontend`, `infra`.
+- Skills: `/platform-std:team` (agent-team launcher), `context-checkpoint`.
+- `UserPromptSubmit` hook that requests a context checkpoint at the configured threshold (default 40%).
+- Templates for consuming repos: `CLAUDE.md`, `.claude/settings.json`.

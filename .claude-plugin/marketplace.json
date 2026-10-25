@@ -1,0 +1,15 @@
+{
+  "name": "agentic-config",
+  "description": "Shared Claude Code agents, skills and team launchers for my repos",
+  "owner": {
+    "name": "TODO-owner-name"
+  },
+  "plugins": [
+    {
+      "name": "platform-std",
+      "source": "./plugins/platform-std",
+      "description": "Always-on standards: reviewer/rea/backend/frontend/infra agents, team launcher, context checkpointing",
+      "category": "standards"
+    }
+  ]
+}

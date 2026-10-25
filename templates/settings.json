@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "extraKnownMarketplaces": {
+    "agentic-config": {
+      "source": {
+        "source": "git",
+        "url": "https://gitlab.com/<OWNER>/<REPO>.git",
+        "ref": "main"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "platform-std@agentic-config": true
+  },
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+  }
+}
