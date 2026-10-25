@@ -7,24 +7,36 @@ import os
 import sys
 from pathlib import Path
 
+LARGE_WINDOW = 1_000_000
 
-def last_input_tokens(transcript: Path) -> int:
-    # Walk the JSONL transcript backwards for the latest assistant usage block.
+
+def context_tokens(transcript: Path) -> tuple[int, int]:
+    """(latest, peak) context size from the transcript's assistant usage blocks."""
     try:
         lines = transcript.read_text(encoding="utf-8").splitlines()
     except OSError:
-        return 0
-    for line in reversed(lines[-400:]):
+        return 0, 0
+    sizes = []
+    for line in lines:
         try:
             entry = json.loads(line)
         except ValueError:
             continue
         usage = (entry.get("message") or {}).get("usage") if entry.get("type") == "assistant" else None
         if usage:
-            return sum(
-                usage.get(k, 0) or 0 for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+            sizes.append(
+                sum(
+                    usage.get(k, 0) or 0
+                    for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+                )
             )
-    return 0
+    return (sizes[-1], max(sizes)) if sizes else (0, 0)
+
+
+def effective_window(configured: float, peak: int) -> float:
+    # Hooks aren't told the model's window. A session that already held more tokens than
+    # the configured window must be running the large one, so measure against that.
+    return LARGE_WINDOW if peak > configured else configured
 
 
 def main() -> int:
@@ -32,9 +44,9 @@ def main() -> int:
     if event.get("agent_id"):  # only the main session / team lead checkpoints
         return 0
     threshold = float(os.environ.get("CLAUDE_PLUGIN_OPTION_CHECKPOINT_PCT") or 40)
-    window = float(os.environ.get("CLAUDE_PLUGIN_OPTION_CONTEXT_WINDOW_TOKENS") or 200000)
-    used = last_input_tokens(Path(event.get("transcript_path", "")))
-    pct = 100 * used / window
+    configured = float(os.environ.get("CLAUDE_PLUGIN_OPTION_CONTEXT_WINDOW_TOKENS") or 200000)
+    used, peak = context_tokens(Path(event.get("transcript_path", "")))
+    pct = 100 * used / effective_window(configured, peak)
     if pct < threshold:
         return 0
 

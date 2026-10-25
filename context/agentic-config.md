@@ -38,7 +38,8 @@ GitLab (`gitlab.com`, SSH as the bot account). The user merges MRs from a person
   GitLab-managed HTTP state. All builds amd64 + arm64.
 
 ## Current work
-- 0.1.2 merged. 0.1.3 on `ai/0.1.3`: `ai/` branch + `AI-ed: ` MR-title rules (guard
+- 0.1.3 merged. 0.1.4 on `ai/0.1.4`: checkpoint hook infers a 1M window when usage exceeds the setting.
+- 0.1.3 contents: `ai/` branch + `AI-ed: ` MR-title rules (guard
   enforced, tests in `tests/`), `standards/gitlab-ci.md`, context for `gitlab-actions`
   and `kubernetes-manifests`, this repo's `.gitlab-ci.yml`.
 - Next: k8s/compose/Dockerfile templates (with arm64), optional plugins `k8s-tools`,
@@ -49,6 +50,8 @@ GitLab (`gitlab.com`, SSH as the bot account). The user merges MRs from a person
 - ESP: PlatformIO 6.2 via uv, udev rules installed, user in `dialout` (2026-10-25). Boards reach WSL via usbipd-win (user installs on Windows). Board control: ask user → `esp-board` skill (usbipd attach) unlocks device commands per session via a marker in CLAUDE_PLUGIN_DATA.
 - `/mnt/` access is denied (guard + settings deny rules); `docker` still works because it's invoked by name.
 - MRs are created with push options; `glab` is installed but needs `glab auth login` before use.
+- The bot GitLab account needed identity verification before it could trigger pipelines ("user not verified"); verified 2026-10-25. Repos with only build/sync templates show "pipeline would have been empty" on `ai/` MRs: expected.
 - Trusted WSL only: free to download/install and use sudo (passwordless). Installed 2026-10-25: uv, ruff (uv tool), go 1.26, tofu 1.13, glab (not logged in yet), pip/venv. `~/.claude/settings.json` = templates/user-settings.wsl.json.
 - Visible Chrome verified 2026-10-25: Playwright (Node `playwright-core`) + `/usr/bin/google-chrome` headed via WSLg works.
 - Browser tasks: WSL Google Chrome (`/usr/bin/google-chrome`), always visible via WSLg; Claude in Chrome is documented as unsupported on WSL, so headed Playwright with profile `~/.cache/claude-chrome` is the fallback. Logins: pause, tell user, wait.
+- Sessions here run a 1M context window; plugin option `context_window_tokens` set to 1000000 in `~/.claude/settings.json` (2026-10-25). Hooks get no window size; the status line input does (`context_window.context_window_size`).

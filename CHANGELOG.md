@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4 - 2026-10-25
+- Context checkpoint: hooks aren't told the model's window size, so once a session's context exceeds `context_window_tokens` the hook measures against 1M instead (a 200k setting no longer reports ~68% when the real figure is ~14%). New `tests/test_context_checkpoint.py`.
+- Context notes: the bot GitLab account needed identity verification before it could trigger pipelines; "pipeline would have been empty" on `ai/` MRs in repos with only build/sync templates is expected.
+
 ## 0.1.3 - 2026-10-25
 - AI-assisted work in every repo: branches start with `ai/`, MR titles start with `AI-ed: `, MR descriptions say the change is AI-assisted; the guard denies pushing non-`ai/` branches and MRs (push options or `glab mr create`) without an `AI-ed: ` title.
 - Release skill and repo workflow use `ai/<version>` instead of `wip/<version>`.

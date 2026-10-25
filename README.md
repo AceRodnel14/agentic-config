@@ -49,7 +49,8 @@ with no version bump. To track the hosted copy instead, add it by URL:
 On first enable, Claude Code prompts for the plugin options:
 - `context_repo_path`: path to your clone (e.g. `~/code/agentic-config`)
 - `checkpoint_pct`: default `40`
-- `context_window_tokens`: default `200000`; use `1000000` on a 1M-context model
+- `context_window_tokens`: default `200000`; use `1000000` on a 1M-context model (hooks
+  aren't told the window size; once a session exceeds the setting, `1000000` is used)
 
 Check with `claude plugin list` and `claude plugin details platform-std`.
 
