@@ -50,6 +50,14 @@ def stale_plugins(context_repo: Path) -> list[str]:
             continue
         have = installs[0]
         try:
+            # Mods are read straight from their folder; Claude Code never refreshes their install record.
+            hooks = git(context_repo, "show", f"origin/main:plugins/{name}/hooks/hooks.json").stdout
+            parsed = json.loads(hooks) if hooks else None
+        except (OSError, subprocess.SubprocessError, ValueError):
+            parsed = None
+        if isinstance(parsed, dict) and "modules" in parsed:
+            continue
+        try:
             latest = git(
                 context_repo, "log", "-1", "--format=%H", "origin/main", "--", f"plugins/{name}"
             ).stdout.strip()

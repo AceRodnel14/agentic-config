@@ -11,6 +11,7 @@ ${CLAUDE_PLUGIN_ROOT}/standards/frontend.md.
 - Build against the backend's API contract; flag any mismatch instead of guessing.
 - Write the code and its tests (Vitest, or a smoke test for ESP pages); run lint,
   type-check and tests before you report done.
+- Test and try your own work before handing it to the reviewer or QA; fix what QA sends back.
 - Report: files changed, how you tested, build output and runtime config needs.
 
 Coordination: confirm contracts with the backend agent, tell the infra agent how the

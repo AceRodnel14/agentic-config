@@ -47,9 +47,50 @@ function depth(agent: WatchedAgent, list: readonly WatchedAgent[]): number {
   return level
 }
 
+// ===== Activity =====
+
+const MAX_ACTIVITY = 60
+
+function oneLine(text: string, max: number): string {
+  // eslint-disable-next-line no-control-regex
+  const clean = text.replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, '').replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ')
+  const line = clean.replace(/\s+/g, ' ').trim()
+  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line
+}
+
+function baseName(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1)
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host
+  } catch {
+    return ''
+  }
+}
+
+// What a tool call is about, for the row: never a full command (it may hold secrets).
+export function activityOf(tool: string, input: unknown): string | undefined {
+  const args = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
+  const str = (key: string) => (typeof args[key] === 'string' ? (args[key] as string) : '')
+  let text = ''
+  if (tool === 'Bash') text = str('description') || str('command').trim().split(/\s+/)[0] || ''
+  else if (tool === 'Read' || tool === 'Edit' || tool === 'Write') text = baseName(str('file_path'))
+  else if (tool === 'NotebookEdit') text = baseName(str('notebook_path'))
+  else if (tool === 'Grep' || tool === 'Glob') text = str('pattern')
+  else if (tool === 'WebFetch') text = hostOf(str('url'))
+  else if (tool === 'Agent') text = str('description')
+  else if (tool === 'Skill') text = str('skill')
+  return oneLine(text, MAX_ACTIVITY) || undefined
+}
+
+function withActivity(label: string, activity?: string): string {
+  return activity ? `${label} · ${activity}` : label
+}
+
 // Module state: a reload starts it over (the timer is dropped with the old module).
 let ticker: { cancel: () => void } | undefined
-
 
 function patch($: EngineInterface, match: (a: WatchedAgent) => boolean, fn: (a: WatchedAgent) => WatchedAgent) {
   return update($, agents, list => list.map(a => (match(a) ? fn(a) : a)))
@@ -130,10 +171,11 @@ export const register: Register = on => {
 
   on('tool.call', async ($, e, next) => {
     const agentId = e.agentId
+    const activity = activityOf(e.tool, e)
     if (agentId) {
-      await patch($, a => a.id === agentId, a => ({ ...a, tools: a.tools + 1, lastTool: e.tool }))
+      await patch($, a => a.id === agentId, a => ({ ...a, tools: a.tools + 1, lastTool: e.tool, activity }))
     } else {
-      await update($, main, run => (run ? { ...run, tools: run.tools + 1, lastTool: e.tool } : run))
+      await update($, main, run => (run ? { ...run, tools: run.tools + 1, lastTool: e.tool, activity } : run))
     }
     const result = await next(e)
     // A foreground Agent call returns when its subagent is finished.
@@ -205,7 +247,7 @@ export const register: Register = on => {
                 </Text>
               </Box>
               <Text dimColor={!isRunning} wrap="truncate-end">
-                {pad}  {bar} {a.tools} tools{a.lastTool ? ` · ${a.lastTool}` : ''} · {shortModel(a.model)}
+                {pad}  {bar} {a.tools} tools{a.lastTool ? ` · ${withActivity(a.lastTool, a.activity)}` : ''} · {shortModel(a.model)}
                 {a.tokens ? ` · ${compact(a.tokens)} tok` : ''}
                 {a.isBackground ? ' · bg' : ''}
               </Text>
@@ -231,7 +273,7 @@ export const register: Register = on => {
       return (
         <Text dimColor wrap="truncate-end">
           {SPINNER[tick % SPINNER.length]} {scanner(10, tick)} working · {elapsed(now - run.startedAt)} · {run.tools} tools
-          {run.lastTool ? ` · ${run.lastTool}` : ''}
+          {run.lastTool ? ` · ${withActivity(run.lastTool, run.activity)}` : ''}
         </Text>
       )
     }
@@ -246,6 +288,7 @@ export const register: Register = on => {
         </Text>
         <Text wrap="truncate-end">
           {running.length} agent{running.length > 1 ? 's' : ''}: {first.type} · {first.description}
+          {first.activity ? ` · ${first.activity}` : ''}
           {more}{' '}
         </Text>
         <Button key="open" label="Open" onPress={() => $.ui.open({ id: PANE, title: TITLE })} />

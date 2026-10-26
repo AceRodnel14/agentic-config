@@ -19,6 +19,9 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
   (`<h3>`, `<ul><li>`, `<code>`), e.g. `-o merge_request.description="<h3>Summary</h3><ul><li>...</li></ul>"`.
   Every later push to the branch re-sends the updated title and description.
 - Never commit secrets, tokens, private hostnames or real account IDs.
+- Every Bash command that deletes files has a `description` saying why (change-scope shows it in the delete prompt).
+- In temp dirs (`/tmp`, `$TMPDIR`, scratchpad) delete only what this session created, never glob a
+  temp dir (no `rm -rf /tmp/*`); inside the working directory change-scope asks; outside it, denied.
 
 ## Host boundary
 - Inside the trusted WSL environment you may work freely.
@@ -29,6 +32,8 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
   anything there. Keep all work in the WSL filesystem.
 - Windows executables (`*.exe`, PowerShell, cmd) need the user's approval first.
   Outside the trusted WSL, ask before every change.
+- The only commands allowed on the Windows host without asking are the chime mod's two fixed beeps
+  (question, finished); everything else on Windows still asks.
 
 ## Browser work (trusted WSL)
 - Use the WSL-installed Google Chrome (`/usr/bin/google-chrome`), never the Windows
@@ -79,6 +84,8 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
 ## Agents and how they work together
 - `platform-std:backend`, `platform-std:frontend`, `platform-std:infra` implement
   changes in their area.
+- `platform-std:qa` tests from the outside with the reviewer: test cases from the reviewer's
+  feature list, smoke tests in a temporary compose environment; fixes go to the owner.
 - `platform-std:rea` reverse-engineers existing apps (usually web apps) and asks the
   reviewer whether and how each piece can be built in the target stack.
 - `platform-std:reviewer` briefs the others on standards before larger work, reviews
@@ -89,5 +96,11 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
   without being asked. Questions, reading and one-line fixes stay in the main session.
 - Teammates are spawned only when their area is needed; one that has finished stays
   idle on standby and is messaged for later work in its area, never re-spawned.
-- Flow: reviewer brief → implementer(s) → reviewer → MR.
+- Progress: always keep a short summary of what is happening now; when a step finishes,
+  say whether the whole task is done or what happens next (main session, teammates and subagents).
+- Commands for the user to run in sequence go in ONE fenced `bash` block, one per line, so a
+  single copy gets them all (overrides any one-command-per-block default). Separate blocks
+  only for alternatives or commands run at different times.
+- Flow: reviewer brief/spec → QA writes the test plan from it, in parallel with → implementers build +
+  self-test → reviewer review + QA runs the plan and smoke-tests → fixes by owners → MR.
   Reverse-engineering: rea ⇄ reviewer (feasibility) → plan → implementers → reviewer → MR.

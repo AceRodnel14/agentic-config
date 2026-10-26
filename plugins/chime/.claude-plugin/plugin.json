@@ -1,0 +1,9 @@
+{
+  "name": "chime",
+  "version": "0.2.0",
+  "description": "Plays a short tone on the Windows host (from WSL) when Claude asks you a question or finishes",
+  "author": {
+    "name": "TODO-owner-name"
+  },
+  "types": "./types/index.d.ts"
+}

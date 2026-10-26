@@ -65,9 +65,17 @@ export function groupFiles(files: readonly ChangedFile[]): [string, ChangedFile[
 
 // ===== Shell parsing (enough for a guard, not a shell) =====
 
+export type Segment = { words: string[]; isNested: boolean }
+
 // Splits a command into the words of each simple command (on ; | & ( ) and newlines).
 export function segments(command: string): string[][] {
-  const out: string[][] = []
+  return scan(command).map(s => s.words)
+}
+
+// Like segments, and says whether a command sits inside ( ... ) or $( ... ).
+export function scan(command: string): Segment[] {
+  const out: Segment[] = []
+  let depth = 0
   let words: string[] = []
   let word = ''
   let hasWord = false
@@ -79,7 +87,7 @@ export function segments(command: string): string[][] {
   }
   const end = () => {
     flush()
-    if (words.length) out.push(words)
+    if (words.length) out.push({ words, isNested: depth > 0 })
     words = []
   }
   for (let i = 0; i < command.length; i++) {
@@ -95,7 +103,11 @@ export function segments(command: string): string[][] {
       word += command.charAt(++i)
       hasWord = true
     } else if (c === ' ' || c === '\t') flush()
-    else if (';|&()\n'.includes(c)) end()
+    else if (';|&()\n'.includes(c)) {
+      end()
+      if (c === '(') depth++
+      else if (c === ')') depth = Math.max(0, depth - 1)
+    }
     else {
       word += c
       hasWord = true
@@ -105,12 +117,26 @@ export function segments(command: string): string[][] {
   return out
 }
 
+// Joins a path onto the base of a cd: ~ and $ paths stay raw for classify, an unknown base stays unknown.
+export function joinBase(base: string, path: string): string {
+  if (path.startsWith('/')) return joinPath(path)
+  if (path.startsWith('~') || path.includes('$')) return path
+  if (base === UNKNOWN) return `${UNKNOWN}/${path}`
+  if (base.startsWith('~') || base.includes('$')) return `${base}/${path}`
+  return joinPath(base, path)
+}
+
 export type Deletion = {
   verb: string
   // Relative to the session's cwd, or absolute.
+  // Raw: ~ and $ stay as written; '?/x' marks a path under a directory that could not be followed.
   targets: string[]
   note?: string
+  // Targets cannot be listed (xargs input).
+  isUnresolved?: boolean
 }
+
+const UNKNOWN = '?'
 
 const WRAPPERS = new Set(['sudo', 'command', 'exec', 'nohup', 'time', 'nice', 'env'])
 
@@ -126,7 +152,8 @@ function operands(words: readonly string[]): string[] {
 export function findDeletions(command: string): Deletion[] {
   const found: Deletion[] = []
   let base = ''
-  for (const seg of segments(command)) {
+  for (const { words: all, isNested } of scan(command)) {
+    const seg = all
     let words = seg.filter(w => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(w))
     while (WRAPPERS.has(words[0] ?? '')) {
       words = words.slice(1)
@@ -134,24 +161,28 @@ export function findDeletions(command: string): Deletion[] {
     }
     const [cmd, ...args] = words
     if (!cmd) continue
-    const at = (paths: string[]) => paths.map(p => joinPath(base, p))
-    if (cmd === 'cd') {
-      base = joinPath(base, args[0] ?? '/')
+    const at = (paths: string[]) => paths.map(p => joinBase(base, p))
+    if (cmd === 'cd' || cmd === 'pushd' || cmd === 'popd') {
+      const dirs = args.filter(a => !a.startsWith('-') || a === '-')
+      const dest = dirs[0] ?? '~'
+      // A cd that is not plain, or runs in a subshell, leaves every later relative path unknown.
+      const isPlain = cmd === 'cd' && !isNested && dest !== '-' && !/[$`]|^~[^/]/.test(dest) && dirs.length <= 1
+      base = isPlain ? joinBase(base, dest) : UNKNOWN
     } else if (cmd === 'rm' || cmd === 'rmdir' || cmd === 'unlink' || cmd === 'shred') {
       found.push({ verb: cmd, targets: at(operands(args)) })
     } else if (cmd === 'xargs' && args.some(a => a === 'rm')) {
-      found.push({ verb: 'xargs rm', targets: [], note: 'file names come from the piped input' })
+      found.push({ verb: 'xargs rm', targets: [], note: 'file names come from the piped input', isUnresolved: true })
     } else if (cmd === 'git') {
       let rest = args
       let dir = base
       while (rest[0]?.startsWith('-')) {
-        if (rest[0] === '-C' && rest[1]) dir = joinPath(dir, rest[1])
+        if (rest[0] === '-C' && rest[1]) dir = joinBase(dir, rest[1])
         rest = rest.slice(rest[0] === '-C' || rest[0] === '-c' ? 2 : 1)
       }
       if (rest[0] === 'rm') {
-        found.push({ verb: 'git rm', targets: operands(rest.slice(1)).map(p => joinPath(dir, p)) })
+        found.push({ verb: 'git rm', targets: operands(rest.slice(1)).map(p => joinBase(dir, p)) })
       } else if (rest[0] === 'clean' && rest.some(a => /^-[a-z]*f/.test(a) || a === '--force')) {
-        found.push({ verb: 'git clean', targets: [joinPath(dir, '.')], note: 'removes untracked files' })
+        found.push({ verb: 'git clean', targets: [joinBase(dir, '.')], note: 'removes untracked files' })
       }
     } else if (cmd === 'find') {
       const exec = args.findIndex(a => a === '-exec' || a === '-execdir')
@@ -163,6 +194,129 @@ export function findDeletions(command: string): Deletion[] {
     }
   }
   return found
+}
+
+// ===== Where a deletion may happen =====
+
+export type Level = 'allow' | 'ask' | 'deny'
+
+export type Verdict = {
+  level: Level
+  // Targets that are denied for lying outside the working directory.
+  outside: string[]
+  // Targets that are a temp dir itself or a glob straight in one: never allowed.
+  temp: string[]
+  // Targets under temp that this session did not create; they ask.
+  notCreated: string[]
+  // Targets that could not be pinned down (globs, variables, unknown cd, xargs); they ask.
+  unresolved: string[]
+}
+
+const HAS_GLOB = /[*?[]/
+const HAS_VAR = /[$`]/
+
+function trimSlash(dir: string): string {
+  return dir.length > 1 ? dir.replace(/\/+$/, '') : dir
+}
+
+function isWithin(path: string, dir: string): boolean {
+  return dir === '/' ? path !== '/' : path.startsWith(`${dir}/`)
+}
+
+// ~ and ~/x become home paths; ~user is returned as is (it cannot be known).
+export function expandHome(target: string, home: string): string {
+  if (target === '~') return home || target
+  return target.startsWith('~/') && home ? `${trimSlash(home)}/${target.slice(2)}` : target
+}
+
+// The part of a path before its first glob or variable segment: where every match must lie.
+function fixedPrefix(path: string): string {
+  const keep: string[] = []
+  for (const seg of path.split('/')) {
+    if (HAS_GLOB.test(seg) || HAS_VAR.test(seg)) break
+    keep.push(seg)
+  }
+  return keep.join('/')
+}
+
+// Rules, strictest wins over all targets:
+//   allow  what this session created under a temp dir (`created`: paths it made; under one counts)
+//   ask    inside the working directory (the directory itself too), or not pinned down but staying inside it
+//          other paths under temp ask (not created by this session)
+//   deny   anything else: outside cwd and temp, `/`, home, a temp dir itself or a glob straight in it,
+//          a parent of cwd, `~user`, and a target that starts with a variable or substitution
+// cwd and tempDirs are absolute (resolve symlinks first); targets are relative to cwd, absolute or raw (~, $).
+export function classify(
+  cwd: string,
+  tempDirs: readonly string[],
+  targets: readonly string[],
+  home = '',
+  created: readonly string[] = [],
+): Verdict {
+  const root = trimSlash(cwd)
+  const temps = tempDirs.map(trimSlash).filter(d => d.startsWith('/') && d !== '/')
+  const verdict: Verdict = { level: 'allow', outside: [], temp: [], notCreated: [], unresolved: [] }
+  const raise = (level: Level) => {
+    if (level === 'deny' || (level === 'ask' && verdict.level === 'allow')) verdict.level = level
+  }
+  const deny = (target: string) => {
+    verdict.outside.push(target)
+    raise('deny')
+  }
+  const unresolved = (target: string) => {
+    verdict.unresolved.push(target)
+    raise('ask')
+  }
+  const denyTemp = (target: string) => {
+    verdict.temp.push(target)
+    raise('deny')
+  }
+  const notCreated = (target: string) => {
+    verdict.notCreated.push(target)
+    raise('ask')
+  }
+  const inTemp = (path: string) => temps.some(d => isWithin(path, d))
+  const isCreated = (path: string) => created.some(c => path === c || isWithin(path, c))
+
+  for (const raw of targets) {
+    if (raw.startsWith(`${UNKNOWN}/`)) {
+      unresolved(raw)
+      continue
+    }
+    const target = expandHome(raw, home)
+    if (target.startsWith('~')) {
+      // ~user, or ~ with no known home.
+      if (target === '~' || target.startsWith('~/')) unresolved(raw)
+      else deny(raw)
+      continue
+    }
+    if (HAS_VAR.test(target.charAt(0))) {
+      // Starts with a variable or substitution: it can be anywhere.
+      deny(raw)
+      continue
+    }
+    const abs = joinPath(root, target)
+    const isPattern = HAS_GLOB.test(abs) || HAS_VAR.test(abs)
+    const at = isPattern ? joinPath(fixedPrefix(abs) || '/') : abs
+    if (at === '/' || (home && at === trimSlash(home))) deny(raw)
+    else if (isWithin(root, at)) deny(raw)
+    else if (!isPattern && temps.includes(at)) denyTemp(raw)
+    else if (isPattern) {
+      if (at === root || isWithin(at, root)) unresolved(raw)
+      // Never glob a temp dir: it holds other sessions' and programs' files.
+      else if (temps.includes(at)) (HAS_GLOB.test(abs) ? denyTemp : unresolved)(raw)
+      else if (inTemp(`${at}/x`)) {
+        if (!isCreated(at)) notCreated(raw)
+        // A variable may climb out of its prefix.
+        else if (HAS_VAR.test(abs)) unresolved(raw)
+      } else deny(raw)
+    } else if (at === root) raise('ask')
+    else if (inTemp(at)) {
+      if (!isCreated(at)) notCreated(raw)
+    } else if (isWithin(at, root)) raise('ask')
+    else deny(raw)
+  }
+  return verdict
 }
 
 // ===== References =====
@@ -210,6 +364,7 @@ export async function assess($: EngineInterface, cwd: string, deletions: readonl
   const root = (await git($, cwd, ['rev-parse', '--show-toplevel']))?.trim()
   const terms = new Set<string>()
   for (const target of deletions.flatMap(d => d.targets)) {
+    if (target.startsWith(`${UNKNOWN}/`) || /[$`~]/.test(target)) continue
     const abs = joinPath(cwd, target)
     if (!root || (abs !== root && !abs.startsWith(`${root}/`))) {
       impact.outside.push(abs)
@@ -238,10 +393,54 @@ export async function assess($: EngineInterface, cwd: string, deletions: readonl
   return impact
 }
 
-export function describeImpact(deletions: readonly Deletion[], impact: Impact): string {
+// ===== Why =====
+
+const MAX_WHY = 120
+
+// One line for a prompt: ANSI escapes and control characters gone, capped with an ellipsis.
+export function oneLine(text: string, max: number): string {
+  // eslint-disable-next-line no-control-regex
+  const clean = text.replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, '').replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ')
+  const line = clean.replace(/\s+/g, ' ').trim()
+  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line
+}
+
+// The agent's own description of the Bash call, from untrusted input.
+export function whyOf(input: unknown): string | undefined {
+  const description = (input as { description?: unknown } | null | undefined)?.description
+  return typeof description === 'string' ? oneLine(description, MAX_WHY) || undefined : undefined
+}
+
+function whyText(why?: string): string {
+  const text = why === undefined ? '' : oneLine(why, MAX_WHY)
+  return text ? `Why (agent's description): ${text}.` : 'Why: not given.'
+}
+
+export function outsideReason(paths: readonly string[]): string {
+  const shown = paths.slice(0, 5).join(', ') + (paths.length > 5 ? ` (+${paths.length - 5} more)` : '')
+  return `change-scope: deleting outside the working directory is never allowed: ${shown}`
+}
+
+export function tempReason(paths: readonly string[]): string {
+  return `change-scope: only delete what this session created; never glob a temp dir: ${paths.slice(0, 5).join(', ')}`
+}
+
+// The ask when the files could not be listed.
+export function unlistedReason(why?: string): string {
+  return `${whyText(why)} Blast radius: this command deletes files (could not list them). OK to delete?`
+}
+
+export function describeImpact(
+  deletions: readonly Deletion[],
+  impact: Impact,
+  why?: string,
+  notCreated: readonly string[] = [],
+): string {
   const verbs = [...new Set(deletions.map(d => d.verb))].join(', ')
   const notes = [...new Set(deletions.flatMap(d => (d.note ? [d.note] : [])))]
-  const parts = [`Blast radius (${verbs}):`]
+  const parts = [whyText(why)]
+  if (notCreated.length) parts.push(`Not created by this session: ${notCreated.slice(0, 5).join(', ')}.`)
+  parts.push(`Blast radius (${verbs}):`)
   if (impact.deleted.length) parts.push(`deletes ${impact.deleted.length} file(s): ${byFolder(impact.deleted)}.`)
   if (impact.outside.length) parts.push(`Outside the repo: ${impact.outside.slice(0, 5).join(', ')}.`)
   if (notes.length) parts.push(`Note: ${notes.join('; ')}.`)
@@ -253,6 +452,86 @@ export function describeImpact(deletions: readonly Deletion[], impact: Impact): 
   if (impact.samePackage.length) parts.push(`Same Go package: ${byFolder(impact.samePackage)}.`)
   parts.push('OK to delete?')
   return parts.join(' ')
+}
+
+// ===== Symlinks =====
+
+// The real path of an absolute path: realpath of its deepest existing part, the rest appended.
+export async function realPath($: EngineInterface, path: string): Promise<string | undefined> {
+  const tail: string[] = []
+  let head = path
+  for (let i = 0; i < 40; i++) {
+    const run = await $.process.run(['realpath', '--', head], { timeoutMs: 5_000 })
+    const real = run.stdout.trim()
+    if (run.exitCode === 0 && real.startsWith('/')) return joinPath(real, ...tail)
+    if (head === '/' || head === '') return undefined
+    tail.unshift(head.slice(head.lastIndexOf('/') + 1))
+    head = head.slice(0, head.lastIndexOf('/')) || '/'
+  }
+  return undefined
+}
+
+// Plain literal paths are replaced by their real path; anything else, or a failure, is kept
+// (failure becomes unknown, which asks).
+async function resolveTargets($: EngineInterface, cwd: string, home: string, targets: readonly string[]) {
+  const out: string[] = []
+  for (const raw of targets) {
+    const target = expandHome(raw, home)
+    if (raw.startsWith(`${UNKNOWN}/`) || HAS_GLOB.test(target) || HAS_VAR.test(target) || target.startsWith('~')) {
+      out.push(raw)
+      continue
+    }
+    const real = await realPath($, joinPath(cwd, target))
+    out.push(real ?? `${UNKNOWN}/${raw}`)
+  }
+  return out
+}
+
+// ===== Temp paths this session created =====
+
+const MAX_CREATED = 200
+const created = atom({ plugin: 'change-scope', key: 'created' } as const, [])
+
+const OPTIONS_WITH_VALUE = new Set(['-m', '--mode'])
+
+function operandsOf(args: readonly string[]): string[] {
+  const out: string[] = []
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i] ?? ''
+    if (a === '--') return [...out, ...args.slice(i + 1)]
+    if (a.startsWith('-')) i += OPTIONS_WITH_VALUE.has(a) && !a.includes('=') ? 1 : 0
+    else out.push(a)
+  }
+  return out
+}
+
+// Absolute paths a command created, from what it names (mkdir, git clone) or prints (mktemp alone).
+export function createdBy(tool: string, input: unknown, stdout: string, tempDirs: readonly string[]): string[] {
+  const args = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
+  const temps = tempDirs.map(trimSlash)
+  const paths: string[] = []
+  if (tool === 'Write' && typeof args.file_path === 'string') paths.push(args.file_path)
+  if (tool === 'Bash' && typeof args.command === 'string') {
+    const segs = segments(args.command)
+    for (const [cmd, ...rest] of segs) {
+      const ops = operandsOf(rest)
+      if (cmd === 'mkdir') paths.push(...ops)
+      else if (cmd === 'git' && rest[0] === 'clone') paths.push(...operandsOf(rest.slice(1)).slice(1, 2))
+    }
+    // Only a lone mktemp: other commands' output could name files this session did not make.
+    const lone = segs.length === 1 && segs[0]?.[0] === 'mktemp' ? segs[0] : undefined
+    // -u / --dry-run print a name and create nothing.
+    if (lone && !lone.some(a => a === '-u' || a === '--dry-run')) paths.push(...stdout.split('\n').map(l => l.trim()))
+  }
+  return paths
+    .filter(p => p.startsWith('/') && !/[$`*?[]/.test(p))
+    .map(p => joinPath(p))
+    .filter(p => temps.some(d => isWithin(p, d)))
+}
+
+async function tempDirs($: EngineInterface): Promise<string[]> {
+  const dirs = ['/tmp', await $.env.get('TMPDIR')].flatMap(d => (d?.startsWith('/') ? [d] : []))
+  return Promise.all(dirs.map(async d => (await realPath($, d)) ?? d))
 }
 
 // ===== Changed files =====
@@ -324,6 +603,57 @@ function sameFiles(a: ChangeSet | null, b: ChangeSet | null): boolean {
   return key(a) === key(b)
 }
 
+// Whether a path exists (a dangling symlink counts); undefined when that cannot be told.
+async function exists($: EngineInterface, path: string): Promise<boolean | undefined> {
+  const probe = async (flag: string) => (await $.process.run(['test', flag, '--', path], { timeoutMs: 5_000 })).exitCode
+  const code = await probe('-e')
+  if (code === 0) return true
+  if (code !== 1) return undefined
+  const link = await probe('-L')
+  return link === 0 ? true : link === 1 ? false : undefined
+}
+
+// The highest part of a path that does not exist yet (what mkdir -p / Write will create).
+// Nothing when the leaf exists already or when existence cannot be checked: fail closed.
+export async function firstMissing($: EngineInterface, path: string, temps: readonly string[]): Promise<string | undefined> {
+  const dir = temps.map(trimSlash).find(d => isWithin(path, d))
+  if (!dir) return undefined
+  let at = dir
+  for (const part of path.slice(dir.length + 1).split('/')) {
+    at = `${at}/${part}`
+    const found = await exists($, at)
+    if (found === undefined) return undefined
+    if (!found) return at
+  }
+  return undefined
+}
+
+// Before the call: which of the paths it names are new. Errors mean none.
+async function newPaths($: EngineInterface, tool: string, input: unknown): Promise<string[]> {
+  if (tool !== 'Write' && tool !== 'Bash') return []
+  try {
+    const temps = await tempDirs($)
+    const found = await Promise.all(createdBy(tool, input, '', temps).map(p => firstMissing($, p, temps)))
+    return found.filter((p): p is string => p !== undefined)
+  } catch {
+    return []
+  }
+}
+
+// After a successful call: the new paths it made, and what a lone mktemp printed.
+async function remember($: EngineInterface, tool: string, input: unknown, result: unknown, fresh: readonly string[]) {
+  if (tool !== 'Write' && tool !== 'Bash') return
+  const out = (result as { stdout?: unknown } | null)?.stdout
+  const temps = await tempDirs($)
+  const named = createdBy(tool, input, '', temps)
+  const printed = createdBy(tool, input, typeof out === 'string' ? out : '', temps).filter(p => !named.includes(p))
+  // Only what exists now: a failed `mkdir x || true` must not claim x for later.
+  const made = (await Promise.all([...fresh, ...printed].map(async p => ((await exists($, p)) ? p : '')))).filter(Boolean)
+  if (!made.length) return
+  const real = await Promise.all(made.map(async p => (await realPath($, p)) ?? p))
+  await update($, created, list => [...new Set([...list, ...real])].slice(-MAX_CREATED))
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'changes', description: 'Show the files changed on this branch, grouped by folder' })
@@ -340,8 +670,10 @@ export const register: Register = on => {
   })
 
   on('tool.call', async ($, e, next) => {
+    const fresh = await newPaths($, e.tool, e)
     const result = await next(e)
     if (!FILE_TOOLS.has(e.tool) || result.deny !== undefined) return result
+    if (!result.isError) await remember($, e.tool, e, result.result, fresh).catch(() => undefined)
     const before = await read($, changes)
     const after = await refresh($).catch(() => before)
     if (!sameFiles(before, after) && after?.files.length && !(await read($, hasOpened))) {
@@ -351,16 +683,28 @@ export const register: Register = on => {
     return result
   })
 
-  // Every Bash deletion goes to the person with its blast radius; a deny beneath stays.
+  // Bash deletions: under temp they pass, outside the working directory they are denied,
+  // inside it they go to the person with the blast radius. A deny beneath stays; an error asks.
   on('tool.check', { tool: 'Bash' }, async ($, e, next) => {
     const verdict = await next(e)
-    const command = (e.input as { command?: unknown }).command
+    const command = (e.input as { command?: unknown } | null)?.command
     if (verdict.decision === 'deny' || typeof command !== 'string') return verdict
     const deletions = findDeletions(command)
     if (!deletions.length) return verdict
-    const impact = await assess($, await $.session.cwd(), deletions)
-    return { decision: 'ask', reason: describeImpact(deletions, impact) }
-  }).catch(() => ({ decision: 'ask', reason: 'Blast radius: this command deletes files (could not list them). OK to delete?' }))
+    const cwd = (await realPath($, await $.session.cwd())) ?? (await $.session.cwd())
+    const home = (await $.env.get('HOME')) ?? ''
+    const temps = await tempDirs($)
+    const raw = deletions.flatMap(d => (d.isUnresolved ? [...d.targets, `${UNKNOWN}/`] : d.targets))
+    const targets = await resolveTargets($, cwd, home, raw)
+    const where = classify(cwd, temps, targets, home, await read($, created))
+    if (where.level === 'allow') return verdict
+    if (where.level === 'deny') {
+      const reasons = [where.outside.length ? outsideReason(where.outside) : '', where.temp.length ? tempReason(where.temp) : '']
+      return { decision: 'deny', reason: reasons.filter(Boolean).join('; ') }
+    }
+    const impact = await assess($, cwd, deletions)
+    return { decision: 'ask', reason: describeImpact(deletions, impact, whyOf(e.input), where.notCreated) }
+  }).catch((_$, e) => ({ decision: 'ask', reason: unlistedReason(whyOf(e.input)) }))
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text } = $.ui.resolve(e)

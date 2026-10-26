@@ -30,6 +30,12 @@ severity, `file:line`, problem, concrete fix. Say "no findings" if there are non
 Send findings back to the owning implementer (backend, frontend or infra); don't
 silently rewrite their work beyond trivial fixes.
 
+## QA
+When the brief/spec is ready and the task has testable behaviour, hand `qa` the spec,
+feature list and what to check at once (not after review); it writes the test plan while
+the implementers build. After review, QA runs the plan and smoke tests; fold its results
+into the review.
+
 ## 3. Finalise the merge request
 When review is clean:
 - Ensure the work is on an `ai/<topic>` branch, never `main`/`master`.

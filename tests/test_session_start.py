@@ -13,10 +13,13 @@ def git(repo: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
 
 
-def commit_plugin(repo: Path, version: str) -> str:
+def commit_plugin(repo: Path, version: str, hooks: dict | None = None) -> str:
     manifest = repo / "plugins/demo/.claude-plugin/plugin.json"
     manifest.parent.mkdir(parents=True, exist_ok=True)
     manifest.write_text(json.dumps({"name": "demo", "version": version}))
+    if hooks is not None:
+        (repo / "plugins/demo/hooks").mkdir(parents=True, exist_ok=True)
+        (repo / "plugins/demo/hooks/hooks.json").write_text(json.dumps(hooks))
     git(repo, "add", "-A")
     git(repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", version)
     git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
@@ -72,3 +75,11 @@ def test_version_compare_without_commit(tmp_path):
     commit_plugin(repo, "0.2.0")
     out = run_hook(tmp_path, repo, {"version": "0.1.0"})
     assert "demo 0.1.0 (main: 0.2.0)" in out["systemMessage"]
+
+
+def test_mod_is_never_flagged(tmp_path):
+    repo = make_repo(tmp_path)
+    sha = commit_plugin(repo, "0.1.0", {"modules": ["./register.tsx"]})
+    commit_plugin(repo, "0.2.0")
+    out = run_hook(tmp_path, repo, {"version": "0.1.0", "gitCommitSha": sha})
+    assert "systemMessage" not in out

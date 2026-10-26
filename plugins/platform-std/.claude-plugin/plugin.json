@@ -1,12 +1,12 @@
 {
   "name": "platform-std",
   "displayName": "Platform Standards",
-  "version": "0.1.6",
-  "description": "Shared standards, agents (reviewer, rea, backend, frontend, infra), an agent-team launcher, git/MR guard rails and project-context checkpointing",
+  "version": "0.2.0",
+  "description": "Shared standards, agents (reviewer, qa, rea, backend, frontend, infra), an agent-team launcher, git/MR guard rails and project-context checkpointing",
   "author": {
     "name": "TODO-owner-name"
   },
-  "keywords": ["standards", "agents", "agent-teams", "context", "esp32"],
+  "keywords": ["standards", "agents", "qa", "agent-teams", "context", "esp32"],
   "userConfig": {
     "context_repo_path": {
       "type": "directory",

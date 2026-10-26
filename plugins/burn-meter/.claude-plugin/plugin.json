@@ -1,0 +1,9 @@
+{
+  "name": "burn-meter",
+  "version": "0.2.0",
+  "description": "Plan usage bars in a side pane: the 5-hour window and the week, with percent used and time to reset",
+  "author": {
+    "name": "TODO-owner-name"
+  },
+  "types": "./types/index.d.ts"
+}

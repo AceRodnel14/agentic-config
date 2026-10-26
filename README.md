@@ -7,13 +7,15 @@ launchers, plus a flattened "project context" store for my other repos.
 .claude-plugin/marketplace.json   marketplace "agentic-config"
 plugins/platform-std/             always-on standards plugin
   standards/                      core + Go, Python, frontend, containers, GitLab CI, OpenTofu
-  agents/                         reviewer, rea, backend, frontend, infra
+  agents/                         reviewer, qa, rea, backend, frontend, infra
   skills/team/                    agent-team launcher (default for changes; /platform-std:team <task>)
   skills/context-checkpoint/      saves project context into context/
   skills/esp-board/               /platform-std:esp-board [start|stop]  (board init via usbipd)
   hooks/hooks.json + scripts/     session_start, guard, context_checkpoint
 plugins/agent-watch/              mod: animated subagent band + Agents pane (/agent-watch)
 plugins/change-scope/             mod: Changes pane by folder (/changes) + ask-before-delete blast radius
+plugins/burn-meter/               mod: Burn meter pane, plan usage bars (5-hour, week) with time to reset
+plugins/chime/                    mod: tones on the Windows host (WSL) when Claude asks or finishes (/chime)
 context/<repo-name>.md            flattened context, one file per consuming repo
 templates/                        consuming-repo CLAUDE.md + settings, WSL user settings
 templates/app/                    new Go app (backend): code, Dockerfile, compose (+Traefik), CI, self-hosting README
@@ -64,6 +66,22 @@ A function-hooks mod with two parts:
   from your rules or the guard stays a deny.
 
 Test it with `claude plugin test plugins/change-scope`.
+
+### burn-meter (mod)
+
+A function-hooks mod: a **Burn meter** pane at the side with one row per plan usage window
+(5-hour and week): a bar, percent used and `resets in …`. It opens at session start and
+updates when a window moves; no projection. Panes are placed in open order and the mod API
+has no order option, so it cannot be forced below the other panes. Setup is step 4c below;
+test it with `claude plugin test plugins/burn-meter`.
+
+### chime (mod)
+
+A function-hooks mod for WSL: a short tone on the Windows host when Claude asks a question or
+opens a permission dialog, and another when the main turn finishes with no subagent running.
+`/chime on|off|test`. It runs only two fixed `powershell.exe` beep commands (see
+`plugins/chime/README.md`), nothing from input, and does nothing outside WSL. Setup is step 4d
+below; test it with `claude plugin test plugins/chime`.
 
 ## Setup on a new machine
 
@@ -121,6 +139,22 @@ claude plugin install change-scope@agentic-config
 No options: the Changes pane opens on the first file change, or with `/changes`;
 deletions ask with their blast radius.
 
+### 4c. Install the burn-meter mod
+
+```bash
+claude plugin install burn-meter@agentic-config
+```
+
+No options: the Burn meter pane opens at session start.
+
+### 4d. Install the chime mod
+
+```bash
+claude plugin install chime@agentic-config
+```
+
+No options; `/chime off` mutes it.
+
 ### 5. Trusted WSL host only
 
 Merge `templates/user-settings.wsl.json` into `~/.claude/settings.json` on that WSL.
@@ -131,7 +165,7 @@ asks before every change.
 ### 6. Check it works
 
 ```bash
-claude plugin list        # platform-std, agent-watch, change-scope: ✔ enabled, Scope: user
+claude plugin list        # platform-std, agent-watch, change-scope, burn-meter, chime: ✔ enabled, Scope: user
 ```
 
 Then start a session in any repo:

@@ -1,6 +1,6 @@
 {
   "name": "change-scope",
-  "version": "0.1.6",
+  "version": "0.2.0",
   "description": "Changes pane grouped by folder, and a blast-radius check that asks before any file deletion and lists files that may depend on it",
   "author": {
     "name": "TODO-owner-name"

@@ -13,6 +13,8 @@ export type WatchedAgent = {
   status: AgentRunStatus
   tools: number
   lastTool?: string
+  // What the last tool call was about, e.g. a file name or a Bash description.
+  activity?: string
   tokens?: number
 }
 
@@ -20,6 +22,8 @@ export type MainRun = {
   startedAt: number
   tools: number
   lastTool?: string
+  // What the last tool call was about, e.g. a file name or a Bash description.
+  activity?: string
 }
 
 declare module 'claude-code' {

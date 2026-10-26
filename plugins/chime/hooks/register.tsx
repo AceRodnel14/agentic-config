@@ -1,0 +1,134 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
+
+const running = atom({ plugin: 'chime', key: 'running' } as const, [])
+const lastQuestionAt = atom({ plugin: 'chime', key: 'lastQuestionAt' } as const, -Infinity)
+
+const DEBOUNCE_MS = 3000
+const STORE_KEY = 'isOn'
+
+// ===== The only two commands this mod may run (fixed, no input ever goes into them) =====
+
+export const QUESTION_ARGV = [
+  'powershell.exe',
+  '-NoProfile',
+  '-Command',
+  '[console]::Beep(880,120); [console]::Beep(1320,180)',
+] as const
+
+export const FINISHED_ARGV = [
+  'powershell.exe',
+  '-NoProfile',
+  '-Command',
+  '[console]::Beep(523,140); [console]::Beep(659,140); [console]::Beep(784,320)',
+] as const
+
+export type Tone = 'question' | 'finished'
+
+export function argvOf(tone: Tone): readonly string[] {
+  return tone === 'question' ? QUESTION_ARGV : FINISHED_ARGV
+}
+
+// ===== Helpers =====
+
+// At most one question tone per DEBOUNCE_MS.
+export function isDue(last: number, now: number): boolean {
+  return now - last >= DEBOUNCE_MS
+}
+
+export function parseArg(args: unknown): 'on' | 'off' | 'test' | undefined {
+  const word = typeof args === 'string' ? args.trim().toLowerCase() : ''
+  return word === 'on' || word === 'off' || word === 'test' ? word : undefined
+}
+
+// ===== Playing =====
+
+// Module state: set when powershell.exe turned out unreachable, so nothing is tried again.
+let isUnreachable = false
+
+// Only under WSL (interop), and never throws or waits: failures are swallowed.
+async function play($: EngineInterface, tone: Tone): Promise<void> {
+  try {
+    if (isUnreachable) return
+    const inWsl = (await $.env.get('WSL_DISTRO_NAME')) ?? (await $.env.get('WSL_INTEROP'))
+    if (!inWsl) return
+    void $.process
+      .run([...argvOf(tone)], { timeoutMs: 5_000 })
+      .then(run => {
+        if (run.exitCode !== 0) isUnreachable = true
+      })
+      .catch(() => {
+        isUnreachable = true
+      })
+  } catch {
+    // A tone is never worth failing a hook for.
+  }
+}
+
+async function isOn($: EngineInterface): Promise<boolean> {
+  return (await $.store.get(STORE_KEY).catch(() => undefined)) !== false
+}
+
+async function question($: EngineInterface): Promise<void> {
+  try {
+    if (!(await isOn($))) return
+    const now = await $.clock.now()
+    if (!isDue(await read($, lastQuestionAt), now)) return
+    await update($, lastQuestionAt, () => now)
+    await play($, 'question')
+  } catch {
+    // Swallowed on purpose.
+  }
+}
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    await $.command.register({ name: 'chime', description: 'Question and finished tones on the Windows host: on, off or test' })
+    isUnreachable = false
+    return next(e)
+  })
+
+  on('command.run', { command: 'chime' }, async ($, e) => {
+    const arg = parseArg((e as { args?: unknown }).args)
+    if (arg === 'test') {
+      await play($, 'question')
+      await play($, 'finished')
+      return { text: 'Chime test played (needs WSL with powershell.exe reachable).' }
+    }
+    if (arg) {
+      await $.store.set(STORE_KEY, arg === 'on')
+      return { text: `Chime ${arg}.` }
+    }
+    return { text: `Chime is ${(await isOn($)) ? 'on' : 'off'}. Use /chime on, off or test.` }
+  })
+
+  on('agent.spawn', async ($, e, next) => {
+    const started = await next(e)
+    const id = started.agentId
+    if (id) await update($, running, list => [...list.filter(one => one !== id), id].slice(-50))
+    return started
+  })
+
+  on('tool.call', async ($, e, next) => {
+    if (e.tool === 'AskUserQuestion') await question($)
+    return next(e)
+  })
+
+  // The permission dialog opening (classic PermissionRequest), not a tool.check ask: modes
+  // and rules may still settle an ask without a dialog.
+  on('classic.PermissionRequest', async ($, e, next) => {
+    await question($)
+    return next(e)
+  })
+
+  on('turn.complete', async ($, e, next) => {
+    const result = await next(e)
+    const agentId = e.agentId
+    if (agentId) {
+      await update($, running, list => list.filter(one => one !== agentId))
+      return result
+    }
+    if ((await read($, running)).length === 0 && (await isOn($))) await play($, 'finished')
+    return result
+  })
+}

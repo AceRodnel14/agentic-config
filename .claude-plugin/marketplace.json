@@ -22,6 +22,18 @@
       "source": "./plugins/change-scope",
       "description": "Changes pane grouped by folder (/changes) and a blast-radius prompt before any file deletion",
       "category": "productivity"
+    },
+    {
+      "name": "burn-meter",
+      "source": "./plugins/burn-meter",
+      "description": "Side pane with plan usage bars for the 5-hour window and the week, with percent used and time to reset",
+      "category": "productivity"
+    },
+    {
+      "name": "chime",
+      "source": "./plugins/chime",
+      "description": "Tones on the Windows host (from WSL) when Claude asks a question or finishes; /chime on|off|test",
+      "category": "productivity"
     }
   ]
 }

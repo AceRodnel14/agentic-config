@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { elapsed, scanner } from '../hooks/register'
+import { activityOf, elapsed, scanner } from '../hooks/register'
 
 const PANE = {
   plugin: 'agent-watch',
@@ -66,13 +66,13 @@ test('a subagent shows while it runs, counts its tools, and finishes', async ($,
     fork: false,
   })
   expect(opened).toEqual(['agent-watch'])
-  await $.tool.call({ tool: 'Bash', command: 'grep -r auth .', agentId: 'a1' })
+  await $.tool.call({ tool: 'Bash', command: 'grep -r auth .', description: 'Run tests', agentId: 'a1' })
   await clock.advance(450)
 
   for (const surface of ['terminal', 'desktop'] as const) {
     const pane = await $.ui.mount({ ...PANE, surface })
     expect((await pane.find({ type: 'Text', text: /Explore · find auth handlers/ }))?.text).toBeDefined()
-    expect((await pane.find({ type: 'Text', text: /1 tools · Bash/ }))?.text).toBeDefined()
+    expect((await pane.find({ type: 'Text', text: /1 tools · Bash · Run tests/ }))?.text).toBeDefined()
     await pane.unmount()
   }
 
@@ -128,4 +128,27 @@ test('the main session shows a working bar and the pane stays closed', async ($,
   expect(await after.find({ type: 'Text', text: /working/ })).toBeUndefined()
   await after.unmount()
   expect(opened).toEqual([])
+})
+
+test('activityOf says what a tool call is about, without secrets', () => {
+  expect(activityOf('Bash', { command: 'npm test', description: 'Run tests' })).toBe('Run tests')
+  expect(activityOf('Bash', { command: 'curl -H "Authorization: x" https://a.b' })).toBe('curl')
+  expect(activityOf('Bash', { command: '  ' })).toBeUndefined()
+  expect(activityOf('Read', { file_path: '/a/b/main.go' })).toBe('main.go')
+  expect(activityOf('Edit', { file_path: 'x.ts' })).toBe('x.ts')
+  expect(activityOf('Write', { file_path: '/a/README.md' })).toBe('README.md')
+  expect(activityOf('NotebookEdit', { notebook_path: '/n/a.ipynb' })).toBe('a.ipynb')
+  expect(activityOf('Grep', { pattern: 'TODO' })).toBe('TODO')
+  expect(activityOf('Glob', { pattern: '**/*.ts' })).toBe('**/*.ts')
+  expect(activityOf('WebFetch', { url: 'https://example.com:8080/x?k=1' })).toBe('example.com:8080')
+  expect(activityOf('WebFetch', { url: 'not a url' })).toBeUndefined()
+  expect(activityOf('Agent', { description: 'Find usages' })).toBe('Find usages')
+  expect(activityOf('Skill', { skill: 'release' })).toBe('release')
+  expect(activityOf('Mystery', { command: 'x' })).toBeUndefined()
+  expect(activityOf('Bash', null)).toBeUndefined()
+})
+
+test('activityOf keeps one short line', () => {
+  expect(activityOf('Agent', { description: 'a\nb\u001b[31m c' })).toBe('a b c')
+  expect(activityOf('Agent', { description: 'x'.repeat(100) })).toBe(`${'x'.repeat(59)}…`)
 })

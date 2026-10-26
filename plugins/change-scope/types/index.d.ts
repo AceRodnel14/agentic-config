@@ -20,6 +20,8 @@ declare module 'claude-code' {
     'change-scope': {
       changes: ChangeSet | null
       hasOpened: boolean
+      // Temp paths this session created (the last 200); deleting them needs no prompt.
+      created: string[]
     }
   }
 }
