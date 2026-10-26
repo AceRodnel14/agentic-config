@@ -1,6 +1,6 @@
 {
   "name": "chime",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Plays a short tone on the Windows host (from WSL) when Claude asks you a question or finishes",
   "author": {
     "name": "TODO-owner-name"

@@ -16,6 +16,15 @@ export function labelOf(kind: string): string {
   return kind === 'five_hour' ? '5-hour' : kind === 'seven_day' ? 'Week' : kind
 }
 
+// The band's short form: `5h 74% · 1w 53%`.
+export function shortOf(kind: string): string {
+  return kind === 'five_hour' ? '5h' : kind === 'seven_day' ? '1w' : kind
+}
+
+export function bandText(list: readonly UsageWindow[]): string {
+  return list.map(w => `${shortOf(w.kind)} ${Math.round(w.percent)}%`).join(' · ')
+}
+
 export function percentOf(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0
 }
@@ -55,6 +64,8 @@ export function windowsOf(limits: unknown): UsageWindow[] {
 
 // Module state: a reload starts it over (the timer is dropped with the old module).
 let ticker: { cancel: () => void } | undefined
+// Whether this session's first main turn has opened the pane; closing it stays closed.
+let hasOpened = false
 
 async function load($: EngineInterface) {
   const usage = await $.session.usage()
@@ -68,15 +79,55 @@ export const register: Register = on => {
     // No poll for data; this tick only refreshes the "resets in" text.
     ticker?.cancel()
     ticker = $.clock.every(MINUTE_MS, () => void update($, minute, n => (n + 1) % 100_000))
-    // Opened once per session start; closing it stays closed until the next session.
-    void $.ui.open({ id: PANE, title: TITLE })
+    await $.command.register({ name: 'burn-meter', description: 'Open the Burn meter pane (bars and reset times)' })
+    hasOpened = false
     return started
+  })
+
+  // Opened once, when the first main-session turn starts (not at session start).
+  on('turn.start', async ($, e, next) => {
+    if (!e.agentId && !hasOpened) {
+      hasOpened = true
+      void $.ui.open({ id: PANE, title: TITLE })
+    }
+    return next(e)
+  })
+
+  on('command.run', { command: 'burn-meter' }, async $ => {
+    await $.ui.open({ id: PANE, title: TITLE })
+    return { text: 'Burn meter opened.' }
   })
 
   on('session.measure', async ($, e, next) => {
     // A measure without rate limits (e.g. context only) keeps the last reading.
     if (Array.isArray(e.rateLimits)) await update($, windows, () => windowsOf(e.rateLimits))
     return next(e)
+  })
+
+  // The usage at the right end of the band above the prompt. Whatever is beneath (agent-watch's
+  // working line) stays on the left; agent-watch does the same, so either order shows both.
+  // The engine's own node from next(e) means nothing is beneath.
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const below = await next(e)
+    if (e.props.hasSurvey) return below
+    const list = await read($, windows)
+    if (!list.length) return below
+    const { Box, Text } = $.ui.resolve(e)
+    const worst = Math.max(...list.map(w => w.percent))
+    const usage = (
+      <Text dimColor={worst < 70} color={worst >= 70 ? colorOf(worst) : undefined} wrap="truncate-end">
+        {bandText(list)}
+      </Text>
+    )
+    if (below.type === 'engine') return usage
+    return (
+      <Box justifyContent="space-between">
+        <Box flexShrink={1}>{below}</Box>
+        <Box flexShrink={0} marginLeft={2}>
+          {usage}
+        </Box>
+      </Box>
+    )
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {

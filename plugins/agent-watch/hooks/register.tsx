@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { EngineInterface, Register, RenderElement } from 'claude-code'
 
 import type { AgentRunStatus, MainRun, WatchedAgent } from '../types'
 
@@ -258,30 +258,43 @@ export const register: Register = on => {
     )
   })
 
+  // Another plugin's part of the band (burn-meter's usage) stays at the right end of the line;
+  // the engine's own node from next(e) means nothing is beneath.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
     const running = (await read($, agents)).filter(a => a.status === 'running')
     const first = running[running.length - 1]
     const tick = await read($, frame)
+    const run = await read($, main)
+    if (!first ? !run : await read($, isBandHidden)) return next(e)
+
+    const { Box, Button, Text } = $.ui.resolve(e)
+    const below = await next(e)
+    const withBelow = (line: RenderElement): RenderElement =>
+      below.type === 'engine' ? (
+        line
+      ) : (
+        <Box justifyContent="space-between">
+          <Box flexShrink={1}>{line}</Box>
+          <Box flexShrink={0} marginLeft={2}>
+            {below}
+          </Box>
+        </Box>
+      )
 
     // No subagents: a slimmer bar for the main session's own work.
     if (!first) {
-      const run = await read($, main)
-      if (!run) return next(e)
-      const { Text } = $.ui.resolve(e)
       const now = await $.clock.now()
-      return (
+      return withBelow(
         <Text dimColor wrap="truncate-end">
-          {SPINNER[tick % SPINNER.length]} {scanner(10, tick)} working · {elapsed(now - run.startedAt)} · {run.tools} tools
-          {run.lastTool ? ` · ${withActivity(run.lastTool, run.activity)}` : ''}
-        </Text>
+          {SPINNER[tick % SPINNER.length]} {scanner(10, tick)} working · {elapsed(now - run!.startedAt)} · {run!.tools} tools
+          {run!.lastTool ? ` · ${withActivity(run!.lastTool, run!.activity)}` : ''}
+        </Text>,
       )
     }
-    if (await read($, isBandHidden)) return next(e)
 
-    const { Box, Button, Text } = $.ui.resolve(e)
     const more = running.length > 1 ? ` +${running.length - 1}` : ''
-    return (
+    return withBelow(
       <Box>
         <Text color="claude">
           {SPINNER[tick % SPINNER.length]} {scanner(10, tick)}{' '}
@@ -293,7 +306,7 @@ export const register: Register = on => {
         </Text>
         <Button key="open" label="Open" onPress={() => $.ui.open({ id: PANE, title: TITLE })} />
         <Button key="hide" label="Hide" onPress={() => update($, isBandHidden, () => true)} />
-      </Box>
+      </Box>,
     )
   })
 }

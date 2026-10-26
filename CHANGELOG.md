@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 - 2026-10-26
+- chime: tones play at low volume: each is a sine WAV built in memory at 20% amplitude and played with `System.Media.SoundPlayer` (`[console]::Beep` has no volume); same notes and lengths. `core.md` names them as the two fixed low-volume tones.
+- burn-meter: plan usage shows as `5h 74% · 1w 53%` at the right end of the band above the prompt (dim, yellow from 70%, red from 90%); the pane opens once per session when the first main turn starts (not at session start), and `/burn-meter` opens it any time. The desktop sidebar is not open to mods.
+- agent-watch: the band keeps what another plugin drew beneath it (burn-meter's usage) at the right end of its line, so both show in either plugin order.
+
 ## 0.2.0 - 2026-10-26
 - change-scope: the ask-before-delete prompt starts with why: `Why (agent's description): <Bash description>.` (one clean line, capped at 120 chars), or `Why: not given.`; the could-not-list fallback carries it too.
 - agent-watch: each subagent row, the subagent band and the main-session band show what the last tool call is about (Bash description or only the command's first word, file name, search pattern, host, Agent description, skill).

@@ -31,6 +31,8 @@ test('scanner bounces a three-cell block and elapsed reads m:ss', () => {
 
 test('a subagent shows while it runs, counts its tools, and finishes', async ($, on) => {
   const clock = mock.clock(on)
+  // The engine's own node: nothing beneath draws the band.
+  on('ui.render', { component: 'AbovePrompt' }, () => ({ type: 'engine', ref: 0 }))
   on('command.register', () => ({ value: { command: 'agent-watch' } }))
   const opened: string[] = []
   on('ui.open', (_, e) => {
@@ -118,6 +120,8 @@ test('the main session shows a working bar and the pane stays closed', async ($,
 
   const band = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect((await band.find({ type: 'Text', text: /working · 0:02 · 1 tools · Read/ }))?.text).toBeDefined()
+  // What is beneath (burn-meter's usage) stays beside the working line.
+  expect((await band.find({ type: 'Text', text: /^engine$/ }))?.text).toBeDefined()
   await band.unmount()
   const pane = await $.ui.mount({ ...PANE, surface: 'terminal' })
   expect((await pane.find({ type: 'Text', text: /Main session working · 0:02/ }))?.text).toBeDefined()

@@ -3,17 +3,18 @@ import { expect, mock, test } from 'claude-code/testing'
 
 import { FINISHED_ARGV, QUESTION_ARGV, argvOf, isDue, parseArg } from '../hooks/register'
 
+// Low-volume (20% amplitude) sine WAVs; the exact approved command strings.
 const QUESTION = [
   'powershell.exe',
   '-NoProfile',
   '-Command',
-  '[console]::Beep(880,120); [console]::Beep(1320,180)',
+  "$r=44100;$m=New-Object System.IO.MemoryStream;$w=New-Object System.IO.BinaryWriter($m);$w.Write((New-Object byte[] 44));foreach($n in @(@(880,120),@(1320,180))){$c=[int]($r*$n[1]/1000);for($i=0;$i -lt $c;$i++){$w.Write([int16](6553*[math]::Min(1.0,[math]::Min($i,$c-$i)/220.0)*[math]::Sin(2*[math]::PI*$n[0]*$i/$r)))}};$d=[int]$m.Length-44;$m.Position=0;$w.Write([char[]]'RIFF');$w.Write([int](36+$d));$w.Write([char[]]'WAVEfmt ');$w.Write([int]16);$w.Write([int16]1);$w.Write([int16]1);$w.Write([int]$r);$w.Write([int]($r*2));$w.Write([int16]2);$w.Write([int16]16);$w.Write([char[]]'data');$w.Write([int]$d);$m.Position=0;(New-Object System.Media.SoundPlayer($m)).PlaySync()",
 ]
 const FINISHED = [
   'powershell.exe',
   '-NoProfile',
   '-Command',
-  '[console]::Beep(523,140); [console]::Beep(659,140); [console]::Beep(784,320)',
+  "$r=44100;$m=New-Object System.IO.MemoryStream;$w=New-Object System.IO.BinaryWriter($m);$w.Write((New-Object byte[] 44));foreach($n in @(@(523,140),@(659,140),@(784,320))){$c=[int]($r*$n[1]/1000);for($i=0;$i -lt $c;$i++){$w.Write([int16](6553*[math]::Min(1.0,[math]::Min($i,$c-$i)/220.0)*[math]::Sin(2*[math]::PI*$n[0]*$i/$r)))}};$d=[int]$m.Length-44;$m.Position=0;$w.Write([char[]]'RIFF');$w.Write([int](36+$d));$w.Write([char[]]'WAVEfmt ');$w.Write([int]16);$w.Write([int16]1);$w.Write([int16]1);$w.Write([int]$r);$w.Write([int]($r*2));$w.Write([int16]2);$w.Write([int16]16);$w.Write([char[]]'data');$w.Write([int]$d);$m.Position=0;(New-Object System.Media.SoundPlayer($m)).PlaySync()",
 ]
 
 // Records every process.run; exitCode 0 like a reachable powershell.exe.

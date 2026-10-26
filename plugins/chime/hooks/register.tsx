@@ -9,18 +9,33 @@ const STORE_KEY = 'isOn'
 
 // ===== The only two commands this mod may run (fixed, no input ever goes into them) =====
 
+// [console]::Beep has no volume, so each tone is a sine WAV built in memory at 20% amplitude
+// (6553 of 32767, "low") and played with SoundPlayer. `notes` is a fixed @(Hz,ms) list.
+function lowTone(notes: string): string {
+  return (
+    '$r=44100;$m=New-Object System.IO.MemoryStream;$w=New-Object System.IO.BinaryWriter($m);' +
+    '$w.Write((New-Object byte[] 44));' +
+    `foreach($n in @(${notes})){$c=[int]($r*$n[1]/1000);for($i=0;$i -lt $c;$i++){` +
+    '$w.Write([int16](6553*[math]::Min(1.0,[math]::Min($i,$c-$i)/220.0)*[math]::Sin(2*[math]::PI*$n[0]*$i/$r)))}};' +
+    '$d=[int]$m.Length-44;$m.Position=0;' +
+    "$w.Write([char[]]'RIFF');$w.Write([int](36+$d));$w.Write([char[]]'WAVEfmt ');$w.Write([int]16);" +
+    '$w.Write([int16]1);$w.Write([int16]1);$w.Write([int]$r);$w.Write([int]($r*2));$w.Write([int16]2);$w.Write([int16]16);' +
+    "$w.Write([char[]]'data');$w.Write([int]$d);$m.Position=0;(New-Object System.Media.SoundPlayer($m)).PlaySync()"
+  )
+}
+
 export const QUESTION_ARGV = [
   'powershell.exe',
   '-NoProfile',
   '-Command',
-  '[console]::Beep(880,120); [console]::Beep(1320,180)',
+  lowTone('@(880,120),@(1320,180)'),
 ] as const
 
 export const FINISHED_ARGV = [
   'powershell.exe',
   '-NoProfile',
   '-Command',
-  '[console]::Beep(523,140); [console]::Beep(659,140); [console]::Beep(784,320)',
+  lowTone('@(523,140),@(659,140),@(784,320)'),
 ] as const
 
 export type Tone = 'question' | 'finished'

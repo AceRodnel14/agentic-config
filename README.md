@@ -14,7 +14,7 @@ plugins/platform-std/             always-on standards plugin
   hooks/hooks.json + scripts/     session_start, guard, context_checkpoint
 plugins/agent-watch/              mod: animated subagent band + Agents pane (/agent-watch)
 plugins/change-scope/             mod: Changes pane by folder (/changes) + ask-before-delete blast radius
-plugins/burn-meter/               mod: Burn meter pane, plan usage bars (5-hour, week) with time to reset
+plugins/burn-meter/               mod: plan usage (5h, 1w) in the band above the prompt; /burn-meter pane with bars
 plugins/chime/                    mod: tones on the Windows host (WSL) when Claude asks or finishes (/chime)
 context/<repo-name>.md            flattened context, one file per consuming repo
 templates/                        consuming-repo CLAUDE.md + settings, WSL user settings
@@ -69,17 +69,18 @@ Test it with `claude plugin test plugins/change-scope`.
 
 ### burn-meter (mod)
 
-A function-hooks mod: a **Burn meter** pane at the side with one row per plan usage window
-(5-hour and week): a bar, percent used and `resets in …`. It opens at session start and
-updates when a window moves; no projection. Panes are placed in open order and the mod API
-has no order option, so it cannot be forced below the other panes. Setup is step 4c below;
+A function-hooks mod: plan usage as `5h 74% · 1w 53%` at the right end of the band above the
+prompt, beside agent-watch's working line (yellow from 70%, red from 90%). The **Burn meter** pane
+(one row per window: a bar, percent used and `resets in …`) opens on the session's first
+turn, or with `/burn-meter`. It updates when a window moves; no projection. The desktop sidebar (Environment, Context,
+Changes) is not open to mods. Setup is step 4c below;
 test it with `claude plugin test plugins/burn-meter`.
 
 ### chime (mod)
 
 A function-hooks mod for WSL: a short tone on the Windows host when Claude asks a question or
 opens a permission dialog, and another when the main turn finishes with no subagent running.
-`/chime on|off|test`. It runs only two fixed `powershell.exe` beep commands (see
+`/chime on|off|test`. It runs only two fixed, low-volume `powershell.exe` tone commands (see
 `plugins/chime/README.md`), nothing from input, and does nothing outside WSL. Setup is step 4d
 below; test it with `claude plugin test plugins/chime`.
 
@@ -145,7 +146,7 @@ deletions ask with their blast radius.
 claude plugin install burn-meter@agentic-config
 ```
 
-No options: the Burn meter pane opens at session start.
+No options: the usage shows in the band above the prompt; the pane opens on your first message, or with `/burn-meter`.
 
 ### 4d. Install the chime mod
 

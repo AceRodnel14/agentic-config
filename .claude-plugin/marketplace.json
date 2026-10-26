@@ -26,7 +26,7 @@
     {
       "name": "burn-meter",
       "source": "./plugins/burn-meter",
-      "description": "Side pane with plan usage bars for the 5-hour window and the week, with percent used and time to reset",
+      "description": "Plan usage (5h, 1w percent) in the band above the prompt, and a /burn-meter pane with bars and time to reset",
       "category": "productivity"
     },
     {

@@ -32,7 +32,7 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
   anything there. Keep all work in the WSL filesystem.
 - Windows executables (`*.exe`, PowerShell, cmd) need the user's approval first.
   Outside the trusted WSL, ask before every change.
-- The only commands allowed on the Windows host without asking are the chime mod's two fixed beeps
+- The only commands allowed on the Windows host without asking are the chime mod's two fixed low-volume tones
   (question, finished); everything else on Windows still asks.
 
 ## Browser work (trusted WSL)

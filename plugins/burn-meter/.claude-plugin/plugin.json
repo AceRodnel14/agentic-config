@@ -1,7 +1,7 @@
 {
   "name": "burn-meter",
-  "version": "0.2.0",
-  "description": "Plan usage bars in a side pane: the 5-hour window and the week, with percent used and time to reset",
+  "version": "0.2.1",
+  "description": "Plan usage (5h, 1w percent) in the band above the prompt, and a /burn-meter pane with bars and time to reset",
   "author": {
     "name": "TODO-owner-name"
   },
