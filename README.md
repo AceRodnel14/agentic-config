@@ -8,13 +8,16 @@ launchers, plus a flattened "project context" store for my other repos.
 plugins/platform-std/             always-on standards plugin
   standards/                      core + Go, Python, frontend, containers, GitLab CI, OpenTofu
   agents/                         reviewer, rea, backend, frontend, infra
-  skills/team/                    /platform-std:team <task>  (agent-team launcher)
+  skills/team/                    agent-team launcher (default for changes; /platform-std:team <task>)
   skills/context-checkpoint/      saves project context into context/
   skills/esp-board/               /platform-std:esp-board [start|stop]  (board init via usbipd)
   hooks/hooks.json + scripts/     session_start, guard, context_checkpoint
 plugins/agent-watch/              mod: animated subagent band + Agents pane (/agent-watch)
+plugins/change-scope/             mod: Changes pane by folder (/changes) + ask-before-delete blast radius
 context/<repo-name>.md            flattened context, one file per consuming repo
 templates/                        consuming-repo CLAUDE.md + settings, WSL user settings
+templates/app/                    new Go app (backend): code, Dockerfile, compose (+Traefik), CI, self-hosting README
+templates/app-web/                overlay for Go + React/Vite UI embedded in the binary
 .claude/skills/release/           this repo's ai/<version> + MR workflow
 ```
 
@@ -23,6 +26,8 @@ templates/                        consuming-repo CLAUDE.md + settings, WSL user 
 | Rule | How |
 | :- | :- |
 | Standards and saved project context in every session | `SessionStart` hook prints `standards/core.md` + `context/<repo>.md` |
+| Warn when installed agentic-config plugins are behind `origin/main` | `SessionStart` hook shows a warning with the update commands |
+| Agent teams by default for code/infra/CI changes; idle teammates stay on standby | guidance in `standards/core.md` + `skills/team` |
 | No push to main/master, no MR merges, `ai/` branches, `AI-ed: ` commit and MR-title prefix | `PreToolUse` guard denies |
 | Infra repos' `.substitute` (real sensitive values) never read or written by Claude | `PreToolUse` guard denies |
 | Windows host (`/mnt/<drive>/`, `*.exe`, PowerShell) | guard asks + `ask` rules in WSL user settings |
@@ -43,6 +48,22 @@ lists each one with its type, task, elapsed time, tool calls, last tool, model a
 finished, tokens used; without subagents it shows elapsed time, tool calls and last tool.
 The pane opens when a subagent starts; `/agent-watch` opens it any time. Setup is step 4 of the guide below;
 test it with `claude plugin test plugins/agent-watch`.
+
+### change-scope (mod)
+
+A function-hooks mod with two parts:
+- **Changes** pane: every file changed on the branch (vs the merge base with
+  `origin/HEAD`, plus uncommitted and untracked files), grouped by folder, with status
+  (A/M/D/?), `+/−` lines and ● for uncommitted. It opens the first time a tool changes
+  files in a session; `/changes` opens it and prints the same list.
+- **Blast radius**: any Bash command that deletes files (`rm`, `rmdir`, `unlink`,
+  `git rm`, `git clean -f`, `find -delete`/`-exec rm`, `xargs rm`) always asks you
+  first, even in auto mode. The prompt lists the files it deletes by folder and the
+  files that may be affected: those that mention the path, name or import (JS/TS,
+  Python, Go package path), plus the other files of a deleted Go file's package. A deny
+  from your rules or the guard stays a deny.
+
+Test it with `claude plugin test plugins/change-scope`.
 
 ## Setup on a new machine
 
@@ -91,6 +112,15 @@ No options: the Agents pane opens when a subagent starts, or with `/agent-watch`
 New sessions load the mod; a session that is already open picks it up
 after `/reload-plugins` or when resumed.
 
+### 4b. Install the change-scope mod
+
+```bash
+claude plugin install change-scope@agentic-config
+```
+
+No options: the Changes pane opens on the first file change, or with `/changes`;
+deletions ask with their blast radius.
+
 ### 5. Trusted WSL host only
 
 Merge `templates/user-settings.wsl.json` into `~/.claude/settings.json` on that WSL.
@@ -101,7 +131,7 @@ asks before every change.
 ### 6. Check it works
 
 ```bash
-claude plugin list        # platform-std and agent-watch: ✔ enabled, Scope: user
+claude plugin list        # platform-std, agent-watch, change-scope: ✔ enabled, Scope: user
 ```
 
 Then start a session in any repo:

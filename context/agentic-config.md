@@ -42,7 +42,9 @@ GitLab (`gitlab.com`, SSH as the bot account). The user merges MRs from a person
 - 0.1.3 contents: `ai/` branch + `AI-ed: ` MR-title rules (guard
   enforced, tests in `tests/`), `standards/gitlab-ci.md`, context for `gitlab-actions`
   and `kubernetes-manifests`, this repo's `.gitlab-ci.yml`.
-- Next: k8s/compose/Dockerfile templates (with arm64), optional plugins `k8s-tools`,
+- 0.1.6 on `ai/0.1.6`: `standards/apps.md` + `templates/app/` (Go backend) + `templates/app-web/` (embedded React UI); mod `change-scope` (Changes pane, deletion blast radius via `tool.check` ask);
+  needs gitlab-actions `ai/app-pipeline` (`templates/app.yml`) merged first.
+- Next: k8s templates (with arm64), optional plugins `k8s-tools`,
   `frontend-tools`.
 
 ## Gotchas

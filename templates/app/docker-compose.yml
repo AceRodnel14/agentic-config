@@ -1,0 +1,15 @@
+# Self-hosting: docker compose pull && docker compose up -d
+# Development:  docker compose up --build
+services:
+  app:
+    image: ${IMAGE:-<dockerhub-user>/<repo-name>:latest}
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${APP_BIND:-0.0.0.0}:${APP_PORT:-8080}:8080"
+    volumes:
+      - app-data:/data
+
+volumes:
+  app-data:

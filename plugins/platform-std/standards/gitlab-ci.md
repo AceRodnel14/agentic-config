@@ -7,6 +7,13 @@ lists the stages (the include replaces the stage list, so declare all of them):
 ```yaml
 include:
   - project: '$CI_PROJECT_NAMESPACE/gitlab-actions'
+    file: 'templates/app.yml'
+```
+That is the whole file for a containerized app repo (`app.yml` declares its own stages
+and `workflow:`, so include nothing else). Other repos combine single-purpose templates:
+```yaml
+include:
+  - project: '$CI_PROJECT_NAMESPACE/gitlab-actions'
     file: 'templates/lint_all.yml'
   - project: '$CI_PROJECT_NAMESPACE/gitlab-actions'
     file: 'templates/build_container_images_dockerhub.yml'
@@ -31,7 +38,13 @@ stages: [validate, build, sync, cleanup]
   one it skips only `.substitute`. `lint_infra` scans only when the repo has that file,
   allowlisting its GitLab-only paths (`secrets/`, `ssl/`, ...). Never allowlist all
   dotfiles: `.env`-style files are where leaks happen.
-- Flow: MR pipeline = lint/tests on the branch being merged; after merge, the default
+- `app.yml` flow: pushes to branches (not `ai/*`, not ones with an open MR) and MR
+  pipelines run lint + tests (`LINT_ON_BRANCHES=true`); the default branch and release
+  tags skip lint (`LINT_ON_DEFAULT_BRANCH=false`) and run `docker build --check`,
+  `docker compose config`, `test_build` (native build, start the container, wait for
+  its `HEALTHCHECK`; knobs `SMOKE_RUN=false`, `SMOKE_RUN_ARGS`, `SMOKE_TIMEOUT`), then
+  the Docker Hub push, GitHub sync and cleanup. No branch images, no branch mirroring.
+- Separate-template flow: MR pipeline = lint/tests on the branch being merged; after merge, the default
   branch runs lint again, then build/push (Docker Hub) and the GitHub sync.
 - A repo with only build/sync templates gets MR pipelines with 0 jobs, which GitLab
   shows as failed "yaml invalid". Including a lint template fixes it. An include of a

@@ -1,5 +1,7 @@
 # Containers, Compose and Kubernetes
 
+New apps start from agentic-config `templates/app/`; app baseline in apps.md.
+
 ## Images
 - Multi-stage Dockerfile: build stage, then a minimal runtime stage
   (distroless or alpine/scratch for Go). Run as non-root.

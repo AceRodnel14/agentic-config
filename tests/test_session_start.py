@@ -1,0 +1,74 @@
+"""Smoke tests for the SessionStart hook's stale-plugin warning: fake repo + install record in, warning (or not) out."""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+HOOK = Path(__file__).resolve().parents[1] / "plugins/platform-std/scripts/session_start.py"
+PLUGIN_ROOT = HOOK.parents[1]
+
+
+def git(repo: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def commit_plugin(repo: Path, version: str) -> str:
+    manifest = repo / "plugins/demo/.claude-plugin/plugin.json"
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    manifest.write_text(json.dumps({"name": "demo", "version": version}))
+    git(repo, "add", "-A")
+    git(repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", version)
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    return git(repo, "rev-parse", "HEAD")
+
+
+def run_hook(tmp_path: Path, repo: Path, record: dict) -> dict:
+    config = tmp_path / "config"
+    (config / "plugins").mkdir(parents=True, exist_ok=True)
+    (config / "plugins/installed_plugins.json").write_text(json.dumps({"plugins": {"demo@agentic-config": [record]}}))
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "CLAUDE_CONFIG_DIR": str(config),
+        "CLAUDE_PLUGIN_ROOT": str(PLUGIN_ROOT),
+        "CLAUDE_PLUGIN_OPTION_CONTEXT_REPO_PATH": str(repo),
+    }
+    out = subprocess.run(
+        [sys.executable, str(HOOK)],
+        input=json.dumps({"cwd": str(tmp_path)}),
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    ).stdout
+    return json.loads(out)
+
+
+def make_repo(tmp_path: Path) -> Path:
+    repo = tmp_path / "agentic-config"
+    repo.mkdir()
+    git(repo, "init", "-q")
+    return repo
+
+
+def test_current_install_has_no_warning(tmp_path):
+    repo = make_repo(tmp_path)
+    sha = commit_plugin(repo, "0.1.0")
+    out = run_hook(tmp_path, repo, {"version": "0.1.0", "gitCommitSha": sha})
+    assert "systemMessage" not in out
+    assert "Platform standards" in out["hookSpecificOutput"]["additionalContext"]
+
+
+def test_same_version_newer_commit_warns(tmp_path):
+    repo = make_repo(tmp_path)
+    sha = commit_plugin(repo, "0.1.0")
+    commit_plugin(repo, "0.1.0 ")  # same version, later commit
+    out = run_hook(tmp_path, repo, {"version": "0.1.0", "gitCommitSha": sha})
+    assert "demo 0.1.0" in out["systemMessage"]
+
+
+def test_version_compare_without_commit(tmp_path):
+    repo = make_repo(tmp_path)
+    commit_plugin(repo, "0.2.0")
+    out = run_hook(tmp_path, repo, {"version": "0.1.0"})
+    assert "demo 0.1.0 (main: 0.2.0)" in out["systemMessage"]

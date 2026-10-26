@@ -14,6 +14,9 @@ in `plugins/platform-std/standards/gitlab-ci.md`; this file only holds repo spec
   `.docker_login_{gitlab,dockerhub,ghcr}` (set `IMAGE_NAME` and `TAGS`),
   `.docker_build_container` (buildx amd64+arm64, push), `..._amd64_only`, `.docker_cleanup`.
 - `jobs/sync.github.yml`, `jobs/sync.github.remove.sensitive.yml`: alpine + git + rsync.
+- `templates/app.yml` (all-in-one for app repos) with `jobs/conditions.app.yml`
+  (`.app_on_release`) and `jobs/smoke.yml` (`.docker_smoke_test`); lint rules share one
+  `&lint_when` anchor in `jobs/lint.yml` with `LINT_ON_BRANCHES` / `LINT_ON_DEFAULT_BRANCH`.
 - `jobs/conditions.merge_request.yml` (`.never_on_github_sync`, `.run_on_merge_request`)
   and `jobs/lint.yml` (`.lint_*`, `.test_*`), used by `templates/lint_{all,infra}.yml`.
 - Older files use CRLF line endings; new ones LF. Don't mix within a file.
@@ -36,6 +39,10 @@ in `plugins/platform-std/standards/gitlab-ci.md`; this file only holds repo spec
   GitLab commits are never pushed (MR !4, 2026-10-26). Before it, a tag became a GitHub
   branch or wasn't synced at all. Sync rsync uses `--checksum` (same-size edits were
   skipped).
+- App repos: lint + basic tests on branch pushes and MRs; default branch and release
+  tags only test-build (smoke run), push the image and sync to GitHub (user, 2026-10-26;
+  `app.yml`, branch `ai/app-pipeline`). Existing templates unchanged, so current repos
+  keep their behaviour until moved to `app.yml`.
 
 ## Lint adoption notes (from local runs, 2026-10-25)
 User decision: don't add lint to these repos now; recommend it when working in them.

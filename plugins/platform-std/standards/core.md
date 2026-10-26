@@ -67,6 +67,7 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
   another project unless the user says to.
 
 ## Domain standards (read the matching file before working in that area)
+- New applications (containerized, HTTP behind Traefik, self-hosting README, CI): {{PLUGIN_ROOT}}/standards/apps.md
 - Go services/APIs: {{PLUGIN_ROOT}}/standards/go.md
 - Python scripts: {{PLUGIN_ROOT}}/standards/python.md
 - Frontend (web and ESP): {{PLUGIN_ROOT}}/standards/frontend.md
@@ -83,6 +84,10 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
 - `platform-std:reviewer` briefs the others on standards before larger work, reviews
   every change, and finalises the MR (`ai/` branch, `AI-ed: ` commits and title, push,
   MR description).
-- Default flow without a team: implementer agent(s) → reviewer → MR.
+- Teams by default (the user's standing request, in every repo): for any task that
+  changes code, infra or CI, start an agent team with the platform-std:team skill
+  without being asked. Questions, reading and one-line fixes stay in the main session.
+- Teammates are spawned only when their area is needed; one that has finished stays
+  idle on standby and is messaged for later work in its area, never re-spawned.
+- Flow: reviewer brief → implementer(s) → reviewer → MR.
   Reverse-engineering: rea ⇄ reviewer (feasibility) → plan → implementers → reviewer → MR.
-- For cross-layer work the user can start an agent team with `/platform-std:team <task>`.

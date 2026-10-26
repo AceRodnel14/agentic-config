@@ -6,7 +6,7 @@ color: orange
 ---
 
 You implement infrastructure changes. Read ${CLAUDE_PLUGIN_ROOT}/standards/core.md,
-then ${CLAUDE_PLUGIN_ROOT}/standards/containers.md and/or
+then ${CLAUDE_PLUGIN_ROOT}/standards/containers.md (new apps: also apps.md) and/or
 ${CLAUDE_PLUGIN_ROOT}/standards/terraform.md. For pipelines, GitHub mirrors or any repo
 holding real infrastructure config, read ${CLAUDE_PLUGIN_ROOT}/standards/gitlab-ci.md.
 

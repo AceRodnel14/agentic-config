@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""SessionStart hook: print the core standards and this repo's saved context.
-Plain stdout on exit 0 is added to Claude's context."""
+"""SessionStart hook: the core standards and this repo's saved context go to Claude's
+context; stale installed agentic-config plugins are shown to the user as a warning."""
 
 import json
 import os
@@ -31,24 +31,78 @@ def esp_reminder(root: Path, plugin_root: str) -> str:
     )
 
 
+def git(repo: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=5)
+
+
+def stale_plugins(context_repo: Path) -> list[str]:
+    # A plugin is stale when origin/main has a commit touching it that the installed copy lacks
+    # (catches same-version changes too); without a recorded commit, compare versions.
+    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    try:
+        installed = json.loads((config / "plugins" / "installed_plugins.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    stale = []
+    for key, installs in sorted(installed.get("plugins", {}).items()):
+        name, _, market = key.partition("@")
+        if market != "agentic-config" or not installs:
+            continue
+        have = installs[0]
+        try:
+            latest = git(
+                context_repo, "log", "-1", "--format=%H", "origin/main", "--", f"plugins/{name}"
+            ).stdout.strip()
+            if latest and have.get("gitCommitSha"):
+                if git(context_repo, "merge-base", "--is-ancestor", latest, have["gitCommitSha"]).returncode != 0:
+                    stale.append(f"{name} {have.get('version', '?')}")
+                continue
+            manifest = git(context_repo, "show", f"origin/main:plugins/{name}/.claude-plugin/plugin.json").stdout
+            released = json.loads(manifest).get("version") if manifest else None
+        except (OSError, subprocess.SubprocessError, ValueError):
+            continue
+        if released and released != have.get("version"):
+            stale.append(f"{name} {have.get('version', '?')} (main: {released})")
+    return stale
+
+
+def stale_warning(context_repo: Path) -> str:
+    stale = stale_plugins(context_repo)
+    if not stale:
+        return ""
+    return (
+        f"agentic-config plugins are behind main: {', '.join(stale)}. With {context_repo} on main, run "
+        "`claude plugin marketplace update agentic-config`, then `claude plugin update <name>@agentic-config` "
+        "for each, and restart the session."
+    )
+
+
 def main() -> int:
     event = json.load(sys.stdin)
     root = os.environ.get("CLAUDE_PLUGIN_ROOT", "")
     core = Path(root, "standards", "core.md").read_text(encoding="utf-8")
-    print(core.replace("{{PLUGIN_ROOT}}", root))
+    parts = [core.replace("{{PLUGIN_ROOT}}", root)]
     project = repo_root(event.get("cwd") or os.getcwd())
-    print(esp_reminder(project, root))
+    parts.append(esp_reminder(project, root))
 
+    warning = ""
     context_repo = os.environ.get("CLAUDE_PLUGIN_OPTION_CONTEXT_REPO_PATH")
-    if not context_repo:
-        return 0
-    name = project.name
-    context_file = Path(os.path.expanduser(context_repo), "context", f"{name}.md")
-    if context_file.is_file():
-        print(f"\n# Saved project context ({context_file})\n")
-        print(context_file.read_text(encoding="utf-8"))
-    else:
-        print(f"\nNo saved project context yet; checkpoints will create {context_file}.")
+    if context_repo:
+        repo = Path(os.path.expanduser(context_repo))
+        warning = stale_warning(repo)
+        context_file = repo / "context" / f"{project.name}.md"
+        if context_file.is_file():
+            parts.append(f"\n# Saved project context ({context_file})\n")
+            parts.append(context_file.read_text(encoding="utf-8"))
+        else:
+            parts.append(f"\nNo saved project context yet; checkpoints will create {context_file}.")
+    if warning:
+        parts.append(f"\n# Stale plugins\n{warning} Mention this to the user once.")
+
+    out = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "\n".join(parts)}}
+    if warning:
+        out["systemMessage"] = f"⚠ {warning}"
+    print(json.dumps(out))
     return 0
 
 

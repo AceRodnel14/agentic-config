@@ -9,4 +9,5 @@ Only project-specific notes belong here.
 - Purpose: TODO
 - Build / test / run: TODO (exact commands, e.g. `docker compose up --build`)
 - Deploy target: TODO (bare metal | Docker | Kubernetes via manifests repo | LXC)
+- New app? Start from agentic-config `templates/app/` (platform-std standards/apps.md).
 - Anything that overrides the shared standards: TODO
