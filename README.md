@@ -12,6 +12,7 @@ plugins/platform-std/             always-on standards plugin
   skills/context-checkpoint/      saves project context into context/
   skills/esp-board/               /platform-std:esp-board [start|stop]  (board init via usbipd)
   hooks/hooks.json + scripts/     session_start, guard, context_checkpoint
+plugins/agent-watch/              mod: animated subagent band + Agents pane (/agent-watch)
 context/<repo-name>.md            flattened context, one file per consuming repo
 templates/                        consuming-repo CLAUDE.md + settings, WSL user settings
 .claude/skills/release/           this repo's ai/<version> + MR workflow
@@ -34,32 +35,92 @@ fail open with a notice, and Claude Code's normal "ask for permission" default a
 Optional plugins (`k8s-tools`, `frontend-tools`, ...) go in `plugins/<name>/`
 and get their own entry in `marketplace.json`.
 
-## Install at user scope
+### agent-watch (mod)
+
+A function-hooks mod: while Claude works, a band above the prompt animates
+(spinner + bouncing bar). With subagents running it names them, and the **Agents** pane
+lists each one with its type, task, elapsed time, tool calls, last tool, model and, once
+finished, tokens used; without subagents it shows elapsed time, tool calls and last tool.
+The pane opens when a subagent starts; `/agent-watch` opens it any time. Setup is step 4 of the guide below;
+test it with `claude plugin test plugins/agent-watch`.
+
+## Setup on a new machine
+
+Everything installs at **user scope** (`~/.claude/`), so it applies to every repo and
+every session on that machine, from the terminal or the desktop app.
+
+### 1. Prerequisites
+
+| Need | Why | Check |
+| :- | :- | :- |
+| Claude Code (CLI or desktop app) | runs the plugins; mods (`agent-watch`) need a build with function hooks (tested on 2.1.308+) | `claude --version` |
+| `git` + an SSH key on GitLab | clone this repo, push MRs | `ssh -T git@gitlab.com` |
+| `python3` | platform-std's hooks (standards, guard, checkpoint) | `python3 --version` |
+| Node.js / `npx` (optional) | `npx -y @anthropic-ai/claude-code plugin validate .` where no `claude` binary is on `PATH` | `npx --version` |
+| `uv` (optional) | run this repo's tests and ruff | `uv --version` |
+
+### 2. Clone the repo
 
 ```bash
-git clone git@gitlab.com:<OWNER>/<REPO>.git ~/code/agentic-config
-claude plugin marketplace add ~/code/agentic-config
+git clone git@gitlab.com:<OWNER>/agentic-config.git ~/agentic-config
+```
+
+Stay on `main`: the marketplace below reads plugins straight from the checked-out
+branch, so a feature branch without a plugin's folder means that plugin won't load.
+
+### 3. Add the marketplace and install platform-std
+
+```bash
+claude plugin marketplace add ~/agentic-config
 claude plugin install platform-std@agentic-config
 ```
 
-Adding the local clone means edits apply on the next session or `/reload-plugins`,
-with no version bump. To track the hosted copy instead, add it by URL:
-`claude plugin marketplace add https://gitlab.com/<OWNER>/<REPO>.git`.
-
-On first enable, Claude Code prompts for the plugin options:
-- `context_repo_path`: path to your clone (e.g. `~/code/agentic-config`)
+On first enable, Claude Code prompts for platform-std's options:
+- `context_repo_path`: path to your clone (e.g. `~/agentic-config`)
 - `checkpoint_pct`: default `40`
-- `context_window_tokens`: default `200000`; use `1000000` on a 1M-context model (hooks
-  aren't told the window size; once a session exceeds the setting, `1000000` is used)
+- `context_window_tokens`: default `200000`; set `1000000` if you run a 1M-context model
+  (hooks aren't told the window size; once a session exceeds the setting, `1000000` is used)
 
-Check with `claude plugin list` and `claude plugin details platform-std`.
+### 4. Install the agent-watch mod
 
-### Trusted WSL host only
+```bash
+claude plugin install agent-watch@agentic-config
+```
 
-Merge `templates/user-settings.wsl.json` into `~/.claude/settings.json` on this WSL.
+No options: the Agents pane opens when a subagent starts, or with `/agent-watch`.
+New sessions load the mod; a session that is already open picks it up
+after `/reload-plugins` or when resumed.
+
+### 5. Trusted WSL host only
+
+Merge `templates/user-settings.wsl.json` into `~/.claude/settings.json` on that WSL.
 It allows everything inside WSL, asks for Windows-host commands, and sets
 `AGENTIC_TRUSTED_HOST=1`. Don't copy it to any other machine: elsewhere the guard
 asks before every change.
+
+### 6. Check it works
+
+```bash
+claude plugin list        # platform-std and agent-watch: ✔ enabled, Scope: user
+```
+
+Then start a session in any repo:
+- The first reply knows the platform standards (`ai/` branches, `AI-ed: ` prefix):
+  the SessionStart hook loaded them.
+- The **Agents** pane opens by itself ("No subagents yet" until one runs; `/agent-watch`
+  reopens it if closed); when a
+  subagent runs, the animated band shows above the prompt.
+
+### Updating
+
+```bash
+git -C ~/agentic-config pull
+claude plugin marketplace update agentic-config
+```
+
+Installed plugins update when their `version` changes (every release bumps it); start a
+new session or run `/reload-plugins`. To track the hosted copy instead of a local clone,
+add the marketplace by URL: `claude plugin marketplace add https://gitlab.com/<OWNER>/agentic-config.git`.
 
 ## Use in a consuming repo
 

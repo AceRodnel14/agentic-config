@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5 - 2026-10-26
+- New plugin `agent-watch` (function-hooks mod): animated band above the prompt while Claude works (subagents named; otherwise the main session's elapsed time, tool count and last tool), and an Agents pane (opens when a subagent starts; `/agent-watch` opens it any time) with type, task, elapsed time, live bar, tool count, last tool, model, and tokens once finished; nested subagents indented; shows ◌ Standby when none are running; done/failed/stopped colours. Inspired by Savvy Progress.
+- `gitlab-ci.md`: release tags are `latest`, `vX.Y`, `vX.Y.Z` only; GitHub mirrors are a one-way backup and tags sync as tags on the matching GitHub commit (gitlab-actions MR !4). `gitlab-actions` context updated.
+- README: step-by-step setup on a new machine (prerequisites, clone, marketplace, platform-std, agent-watch, trusted-WSL settings, checks, updating).
+
 ## 0.1.4 - 2026-10-25
 - Context checkpoint: hooks aren't told the model's window size, so once a session's context exceeds `context_window_tokens` the hook measures against 1M instead (a 200k setting no longer reports ~68% when the real figure is ~14%). New `tests/test_context_checkpoint.py`.
 - Context notes: the bot GitLab account needed identity verification before it could trigger pipelines; "pipeline would have been empty" on `ai/` MRs in repos with only build/sync templates is expected.

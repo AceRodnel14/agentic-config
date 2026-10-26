@@ -40,9 +40,11 @@ stages: [validate, build, sync, cleanup]
   template: the last included `stages:` otherwise replaces the others.
 - Sync: `sync_to_github`, `sync_to_github_remove_sensitive` (stages sync, cleanup).
 - Branch pipelines tag images `<branch>` (plus `<branch>-<yymmddHHMMSS>` on Docker Hub
-  and GHCR); tags `latest` or `vX.Y.Z` push that tag.
+  and GHCR); tags `latest`, `vX.Y` or `vX.Y.Z` push that tag.
 - Run rules (`jobs/conditions.run.yml`): never for `[SyncWithGitHub` commits (prevents
-  a GitLab↔GitHub loop) or `ai/` branches; otherwise any branch and `latest`/`v*` tags.
+  a GitLab↔GitHub loop) or `ai/` branches; otherwise any branch and the
+  release tags `latest`, `vX.Y`, `vX.Y.Z` (e.g. `v0.1`, `v0.1.0`). Other tags run nothing;
+  use only these when tagging a release.
   Build and sync jobs therefore don't run for AI work until it is merged; the lint
   templates (`jobs/conditions.merge_request.yml`) cover the MR.
 - Runner tags: `docker` (container jobs, set an `image:`) and `shell` (host Docker:
@@ -52,9 +54,13 @@ stages: [validate, build, sync, cleanup]
 
 ## GitHub mirrors
 Every repo is mirrored to `github.com/$GITHUB_SPACE/<project>` by the sync job: clone
-both sides, `rsync --delete` GitLab over GitHub (minus `.git`), commit
+both sides, `rsync --checksum --delete` GitLab over GitHub (minus `.git`), commit
 `[SyncWithGitLab <sha>] <subject>`, push the same branch. The GitHub repo must exist
 first. GitHub copies are public clones: nothing sensitive may reach them.
+Sync is one-way: GitLab is the source of truth, GitHub only a backup; nothing syncs
+back. GitHub commits differ from GitLab's, so a tag is never pushed as-is: the job tags
+the GitHub commit synced from the tagged commit (else a detached commit with its files)
+and pushes `refs/tags/<tag>`; GitLab commits never reach GitHub.
 
 ## Infra repos (sensitive data stays in GitLab)
 Repos that configure real infrastructure (manifests, IaC, host configs) use

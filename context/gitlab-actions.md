@@ -9,7 +9,7 @@ in `plugins/platform-std/standards/gitlab-ci.md`; this file only holds repo spec
 ## Layout
 - `jobs/conditions.run.yml`: `.dont_run_when_github_sync[_and_tagged]` rule sets
   (currently identical): skip `[SyncWithGitHub` commits and `ai/` branches; run on any
-  other branch and on `latest` / `vX.Y.Z` tags.
+  other branch and on `latest` / `vX.Y` / `vX.Y.Z` tags (nothing else).
 - `jobs/docker.yml`: `.docker_validate_build`, `.docker_validate_compose_file`,
   `.docker_login_{gitlab,dockerhub,ghcr}` (set `IMAGE_NAME` and `TAGS`),
   `.docker_build_container` (buildx amd64+arm64, push), `..._amd64_only`, `.docker_cleanup`.
@@ -30,6 +30,12 @@ in `plugins/platform-std/standards/gitlab-ci.md`; this file only holds repo spec
   future reference (user, 2026-10-25).
 - `ai/` branches skip build/sync jobs (merged 2026-10); AI work is built and mirrored
   only after the user merges. Lint templates run on MR pipelines instead (MR !2).
+- Release tags are only `latest`, `vX.Y`, `vX.Y.Z` (user, 2026-10-26).
+- GitHub is a one-way backup of GitLab; nothing syncs back (user, 2026-10-26).
+- Tag pipelines create the tag on the matching GitHub commit and push `refs/tags/<tag>`;
+  GitLab commits are never pushed (MR !4, 2026-10-26). Before it, a tag became a GitHub
+  branch or wasn't synced at all. Sync rsync uses `--checksum` (same-size edits were
+  skipped).
 
 ## Lint adoption notes (from local runs, 2026-10-25)
 User decision: don't add lint to these repos now; recommend it when working in them.

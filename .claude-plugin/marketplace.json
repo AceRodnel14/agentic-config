@@ -10,6 +10,12 @@
       "source": "./plugins/platform-std",
       "description": "Always-on standards: reviewer/rea/backend/frontend/infra agents, team launcher, context checkpointing",
       "category": "standards"
+    },
+    {
+      "name": "agent-watch",
+      "source": "./plugins/agent-watch",
+      "description": "Animated view of running subagents: live band above the prompt and an Agents pane (/agent-watch)",
+      "category": "productivity"
     }
   ]
 }

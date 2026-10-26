@@ -1,0 +1,256 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
+
+import type { AgentRunStatus, MainRun, WatchedAgent } from '../types'
+
+const PANE = 'agent-watch'
+const TITLE = 'Agents'
+const TICK_MS = 150
+const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
+const STANDBY = '◌ Standby'
+
+const agents = atom({ plugin: 'agent-watch', key: 'agents' } as const, [])
+const frame = atom({ plugin: 'agent-watch', key: 'frame' } as const, 0)
+const isBandHidden = atom({ plugin: 'agent-watch', key: 'isBandHidden' } as const, false)
+// The main session's turn while it works; null when idle.
+const main = atom({ plugin: 'agent-watch', key: 'main' } as const, null)
+
+const ICON: Record<AgentRunStatus, string> = { running: '', done: '✓', failed: '✗', stopped: '■' }
+const COLOR = { running: 'claude', done: 'success', failed: 'error', stopped: 'warning' } as const
+
+// A bouncing three-cell block: subagents report no percentage, so the bar shows motion.
+export function scanner(width: number, tick: number): string {
+  const span = Math.max(1, width - 3)
+  const step = tick % (2 * span)
+  const at = step < span ? step : 2 * span - step
+  return Array.from({ length: width }, (_, i) => (i >= at && i < at + 3 ? '▰' : '▱')).join('')
+}
+
+export function shortModel(model: string): string {
+  return model.replace(/^claude-/, '').replace(/-\d{8}$/, '')
+}
+
+export function compact(n: number): string {
+  return n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : String(n)
+}
+
+export function elapsed(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000))
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+
+function depth(agent: WatchedAgent, list: readonly WatchedAgent[]): number {
+  let level = 0
+  for (let p = agent.parentId; p && level < 4; level++) {
+    p = list.find(one => one.id === p)?.parentId
+  }
+  return level
+}
+
+// Module state: a reload starts it over (the timer is dropped with the old module).
+let ticker: { cancel: () => void } | undefined
+
+
+function patch($: EngineInterface, match: (a: WatchedAgent) => boolean, fn: (a: WatchedAgent) => WatchedAgent) {
+  return update($, agents, list => list.map(a => (match(a) ? fn(a) : a)))
+}
+
+async function isBusy($: EngineInterface) {
+  return (await read($, main)) !== null || (await read($, agents)).some(a => a.status === 'running')
+}
+
+// Animate only while something runs; the timer stops itself once all are finished.
+function startTicker($: EngineInterface) {
+  if (ticker) return
+  ticker = $.clock.every(TICK_MS, async () => {
+    if (!(await isBusy($))) {
+      ticker?.cancel()
+      ticker = undefined
+    }
+    await update($, frame, f => (f + 1) % 100_000)
+  })
+}
+
+async function finish(
+  $: EngineInterface,
+  match: (a: WatchedAgent) => boolean,
+  status: AgentRunStatus,
+  tokens?: number,
+) {
+  const now = await $.clock.now()
+  await patch($, a => a.status === 'running' && match(a), a => ({ ...a, status, endedAt: now, tokens: tokens ?? a.tokens }))
+}
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    await $.command.register({ name: 'agent-watch', description: 'Show running and finished subagents in a pane' })
+    // A reload drops the timer; pick the animation up again if work is under way.
+    if (await isBusy($)) startTicker($)
+    return next(e)
+  })
+
+  on('command.run', { command: 'agent-watch' }, async $ => {
+    await $.ui.open({ id: PANE, title: TITLE })
+    return { text: 'Agents pane opened.' }
+  })
+
+  on('agent.spawn', async ($, e, next) => {
+    const started = await next(e)
+    if (!started.agentId) return started
+
+    // The first subagent of a batch shows the band again and opens the pane.
+    const isFirst = !(await read($, agents)).some(a => a.status === 'running')
+    if (isFirst) await update($, isBandHidden, () => false)
+    const agent: WatchedAgent = {
+      id: started.agentId,
+      toolUseId: e.tool_use_id,
+      description: e.description,
+      type: e.subagentType,
+      model: started.model,
+      parentId: e.parentAgentId,
+      isBackground: e.background,
+      startedAt: await $.clock.now(),
+      status: 'running',
+      tools: 0,
+    }
+    await update($, agents, all => [...all.filter(a => a.id !== agent.id), agent].slice(-50))
+    startTicker($)
+    if (isFirst) void $.ui.open({ id: PANE, title: TITLE })
+    return started
+  })
+
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined) {
+      const startedAt = await $.clock.now()
+      await update($, main, () => ({ startedAt, tools: 0 }))
+      startTicker($)
+    }
+    return next(e)
+  })
+
+  on('tool.call', async ($, e, next) => {
+    const agentId = e.agentId
+    if (agentId) {
+      await patch($, a => a.id === agentId, a => ({ ...a, tools: a.tools + 1, lastTool: e.tool }))
+    } else {
+      await update($, main, run => (run ? { ...run, tools: run.tools + 1, lastTool: e.tool } : run))
+    }
+    const result = await next(e)
+    // A foreground Agent call returns when its subagent is finished.
+    if (e.tool === 'Agent' && e.tool_use_id) {
+      const id = e.tool_use_id
+      await finish($, a => a.toolUseId === id && !a.isBackground, result.isError ? 'failed' : 'done')
+    }
+    return result
+  })
+
+  on('turn.complete', async ($, e, next) => {
+    const result = await next(e)
+    const agentId = e.agentId
+    if (agentId === undefined) await update($, main, () => null)
+    if (agentId) {
+      const status: AgentRunStatus = e.reason === 'answer' ? 'done' : e.reason === 'aborted' ? 'stopped' : 'failed'
+      const usage = result.usage ?? e.usage
+      const tokens = usage
+        ? usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens + usage.output_tokens
+        : undefined
+      await finish($, a => a.id === agentId, status, tokens)
+    }
+    return result
+  })
+
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const { Box, Text } = $.ui.resolve(e)
+    const list = await read($, agents)
+    const tick = await read($, frame)
+    const now = await $.clock.now()
+    const columns = e.props.bodyColumns || 40
+    const barWidth = Math.min(24, Math.max(6, columns - 24))
+    const room = Math.max(1, Math.floor(((e.viewport?.rows ?? 24) - 3) / 2))
+    const running = list.filter(a => a.status === 'running')
+    const finished = list.filter(a => a.status !== 'running').sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0))
+    const shown = [...running, ...finished].slice(0, room)
+    const run = await read($, main)
+    const state =
+      running.length > 0
+        ? `${running.length} running`
+        : run
+          ? `${SPINNER[tick % SPINNER.length]} Main session working · ${elapsed(now - run.startedAt)}`
+          : STANDBY
+
+    if (list.length === 0) {
+      return <Text dimColor>{state} · no subagents yet. They show up here as they start.</Text>
+    }
+
+    return (
+      <Box flexDirection="column">
+        <Text dimColor>
+          {state} · {finished.length} finished
+        </Text>
+        {shown.map(a => {
+          const pad = '  '.repeat(depth(a, list))
+          const isRunning = a.status === 'running'
+          const icon = isRunning ? SPINNER[tick % SPINNER.length] : ICON[a.status]
+          const bar = isRunning ? scanner(barWidth, tick) : '▰'.repeat(barWidth)
+          return (
+            <Box key={a.id} flexDirection="column">
+              <Box justifyContent="space-between">
+                <Text color={COLOR[a.status]} wrap="truncate-end">
+                  {pad}
+                  {icon} {a.type} · {a.description}
+                </Text>
+                <Text dimColor tabular>
+                  {' '}
+                  {elapsed((a.endedAt ?? now) - a.startedAt)}
+                </Text>
+              </Box>
+              <Text dimColor={!isRunning} wrap="truncate-end">
+                {pad}  {bar} {a.tools} tools{a.lastTool ? ` · ${a.lastTool}` : ''} · {shortModel(a.model)}
+                {a.tokens ? ` · ${compact(a.tokens)} tok` : ''}
+                {a.isBackground ? ' · bg' : ''}
+              </Text>
+            </Box>
+          )
+        })}
+      </Box>
+    )
+  })
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.props.hasSurvey) return next(e)
+    const running = (await read($, agents)).filter(a => a.status === 'running')
+    const first = running[running.length - 1]
+    const tick = await read($, frame)
+
+    // No subagents: a slimmer bar for the main session's own work.
+    if (!first) {
+      const run = await read($, main)
+      if (!run) return next(e)
+      const { Text } = $.ui.resolve(e)
+      const now = await $.clock.now()
+      return (
+        <Text dimColor wrap="truncate-end">
+          {SPINNER[tick % SPINNER.length]} {scanner(10, tick)} working · {elapsed(now - run.startedAt)} · {run.tools} tools
+          {run.lastTool ? ` · ${run.lastTool}` : ''}
+        </Text>
+      )
+    }
+    if (await read($, isBandHidden)) return next(e)
+
+    const { Box, Button, Text } = $.ui.resolve(e)
+    const more = running.length > 1 ? ` +${running.length - 1}` : ''
+    return (
+      <Box>
+        <Text color="claude">
+          {SPINNER[tick % SPINNER.length]} {scanner(10, tick)}{' '}
+        </Text>
+        <Text wrap="truncate-end">
+          {running.length} agent{running.length > 1 ? 's' : ''}: {first.type} · {first.description}
+          {more}{' '}
+        </Text>
+        <Button key="open" label="Open" onPress={() => $.ui.open({ id: PANE, title: TITLE })} />
+        <Button key="hide" label="Hide" onPress={() => update($, isBandHidden, () => true)} />
+      </Box>
+    )
+  })
+}

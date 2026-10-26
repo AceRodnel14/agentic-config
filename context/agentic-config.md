@@ -38,7 +38,7 @@ GitLab (`gitlab.com`, SSH as the bot account). The user merges MRs from a person
   GitLab-managed HTTP state. All builds amd64 + arm64.
 
 ## Current work
-- 0.1.3 merged. 0.1.4 on `ai/0.1.4`: checkpoint hook infers a 1M window when usage exceeds the setting.
+- 0.1.4 merged. 0.1.5 on `ai/0.1.5`: new plugin `agent-watch` (function-hooks mod, installed at user scope; marketplace is the local folder, so plugins are read from the checked-out branch).
 - 0.1.3 contents: `ai/` branch + `AI-ed: ` MR-title rules (guard
   enforced, tests in `tests/`), `standards/gitlab-ci.md`, context for `gitlab-actions`
   and `kubernetes-manifests`, this repo's `.gitlab-ci.yml`.
