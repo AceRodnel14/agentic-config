@@ -70,3 +70,6 @@ an empty `web/dist/.keep`.
 CI (gitlab-actions `templates/app.yml`): lint and tests on branches and merge requests;
 on the default branch and release tags a test build with a smoke run, the multi-arch
 image push to Docker Hub and the GitHub sync.
+
+---
+_Developed with assistance from Claude (<model>)._

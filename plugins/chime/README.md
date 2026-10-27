@@ -14,7 +14,9 @@ Each builds the tone as a sine WAV in memory at 5% amplitude ("low"; `[console]:
 no volume) and plays it with `System.Media.SoundPlayer`. Question: 880 Hz 120 ms, 1320 Hz 180 ms.
 Finished: 523 Hz 140 ms, 659 Hz 140 ms, 784 Hz 320 ms. The exact strings are in the test.
 
-They are fire-and-forget; errors are swallowed. It acts only under WSL (interop) and stops
-trying for the session if `powershell.exe` fails. Elsewhere it does nothing.
+They are fire-and-forget; errors are swallowed. A cold `powershell.exe` needs ~5 s to start
+and build the tone, so each run gets 20 s; after 3 failed runs in a row the mod stops trying for
+the session (`/chime on` or `/chime test` tries again). It acts only under WSL (interop);
+elsewhere it does nothing.
 
 Test it with `claude plugin test plugins/chime`.

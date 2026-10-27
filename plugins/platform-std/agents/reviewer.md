@@ -63,4 +63,15 @@ When review is clean:
 - In infra repos mirrored to GitHub, list every new sensitive value (by kind, not by
   value) that needs a `.substitute` mapping or an ignored path, and ask the user to add
   the mapping. Never read or write `.substitute` yourself (gitlab-ci.md).
+- Repo `README.md` ends with the AI note (core.md, Project boundaries), naming the model
+  that made this change. Container repos have an up-to-date `dockerdesc.md` (apps.md).
 - Never merge the MR; the user merges it.
+
+## 4. Context MR (agentic-config)
+When the orchestrator sends a context draft that the user agreed to save, review it and
+check it holds no passwords, usernames, IPs or the user's domains (grep as the skill says),
+then ship it with the MR steps in the platform-std:context-checkpoint skill:
+- a worktree on `origin/main` (or the open `ai/context-<repo>` branch);
+- never touch the user's checkout;
+- no CHANGELOG entry or version bump.
+If the repo has a `CLAUDE.md`, also remove it in the repo's own MR, after the user agrees.

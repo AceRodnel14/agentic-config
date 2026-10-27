@@ -4,13 +4,14 @@ Baseline for every app we create. New apps are Go: backend only, or backend plus
 React + TypeScript (Vite) UI embedded in the binary. Start from agentic-config templates:
 - `templates/app/`: Go backend (`cmd/app`, `internal/server` with health, `/api/info`,
   trusted-proxy helpers and tests), `Dockerfile`, compose files, `.env.example`,
-  `.dockerignore`, `.gitignore`, `.gitlab-ci.yml`, README with a self-hosting guide.
+  `.dockerignore`, `.gitignore`, `.gitlab-ci.yml`, README with a self-hosting guide,
+  `dockerdesc.md`.
 - `templates/app-web/`: overlay for backend + frontend; copy it over `app/` (replaces
   `Dockerfile` and `.gitlab-ci.yml`, adds `cmd/app/web.go` and `web/`).
 
 Starting a new app: copy the folder(s), rename `go.mod.tmpl` to `go.mod`, replace the
 `example.com/app` module path everywhere, then `<repo-name>`, `<dockerhub-user>` and
-`<github-space>` placeholders; run `go test ./...` (web: `npm --prefix web install`,
+`<github-space>` (`AceRodnel14`) placeholders, and `<model>` in the README's AI note; run `go test ./...` (web: `npm --prefix web install`,
 `npm --prefix web run build` first). agentic-config's `tests/test_app_template.py`
 keeps both variants compiling.
 
@@ -39,6 +40,19 @@ Every app README has a **Self-hosting** section: requirements, `.env` setup, `do
 compose pull && docker compose up -d`, the Traefik variant, the variables table, where
 data lives and how to back it up, upgrading (image tags `latest`/`vX.Y`/`vX.Y.Z`), and
 the health endpoints. No real hostnames, IPs or accounts: use `app.example.com`.
+
+## dockerdesc.md: Docker Hub description
+Every repo that builds a container image has `dockerdesc.md` at the root, written to
+paste into Docker Hub as the repository's full description:
+- The first line is always
+  `> Source code, full documentation and issues: https://github.com/AceRodnel14/<repo-name>`.
+  The GitHub repo has the same name as the GitLab one, under the user `AceRodnel14`.
+- Then a short description, a quick-start compose snippet, the main variables, the
+  port, the `/data` volume, and the tags and architectures (`linux/amd64`, `linux/arm64`).
+- It is a short version of the README. Keep the two in sync, and keep it well under
+  Docker Hub's 25,000-character limit.
+- No AI note (README only) and no real hostnames.
+- Excluded from the image by `.dockerignore`.
 
 ## Pipeline
 `.gitlab-ci.yml` includes only gitlab-actions `templates/app.yml` (details in

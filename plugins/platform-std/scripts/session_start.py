@@ -35,6 +35,22 @@ def git(repo: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=5)
 
 
+def saved_context(repo: Path, name: str) -> tuple[str, str] | None:
+    """(source, text) of the project's context file: merged main first (context ships as MRs,
+    so the checkout may be behind or on another branch), else the working tree."""
+    rel = f"context/{name}.md"
+    try:
+        shown = git(repo, "show", f"origin/main:{rel}")
+    except (OSError, subprocess.SubprocessError):
+        shown = None
+    if shown is not None and shown.returncode == 0 and shown.stdout.strip():
+        return f"origin/main:{rel} in {repo}", shown.stdout
+    path = repo / rel
+    if path.is_file():
+        return str(path), path.read_text(encoding="utf-8")
+    return None
+
+
 def stale_plugins(context_repo: Path) -> list[str]:
     # A plugin is stale when origin/main has a commit touching it that the installed copy lacks
     # (catches same-version changes too); without a recorded commit, compare versions.
@@ -98,12 +114,15 @@ def main() -> int:
     if context_repo:
         repo = Path(os.path.expanduser(context_repo))
         warning = stale_warning(repo)
-        context_file = repo / "context" / f"{project.name}.md"
-        if context_file.is_file():
-            parts.append(f"\n# Saved project context ({context_file})\n")
-            parts.append(context_file.read_text(encoding="utf-8"))
+        context = saved_context(repo, project.name)
+        if context:
+            parts.append(f"\n# Saved project context ({context[0]})\n")
+            parts.append(context[1])
         else:
-            parts.append(f"\nNo saved project context yet; checkpoints will create {context_file}.")
+            parts.append(
+                f"\nNo saved project context yet; a context checkpoint will add context/{project.name}.md "
+                "to agentic-config through an MR."
+            )
     if warning:
         parts.append(f"\n# Stale plugins\n{warning} Mention this to the user once.")
 

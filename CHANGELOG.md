@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.4 - 2026-10-27
+- `context-checkpoint` skill: context is shipped as an `ai/context-<repo>` MR to agentic-config. The orchestrator drafts it after the user agrees (at the threshold, after understanding a repo, after a change). The reviewer ships it from a git worktree on `origin/main` and leaves the user's checkout alone. Context MRs need no CHANGELOG entry or version bump.
+- Repos no longer get a `CLAUDE.md`: project context lives in `context/<repo>.md`. An existing `CLAUDE.md` is migrated (after asking) the next time the repo is worked on. `templates/CLAUDE.md` is removed.
+- `core.md`: AI note at the end of every AI-assisted repo's README (`_Developed with assistance from Claude (<model>)._`, models added to one line). Context files are written as if public: sensitive values only by kind, never copied from the substitutions file.
+- No passwords, usernames, IPs or the user's own domains/hostnames (public or private) in context files, research notes or agent reports: placeholders by kind (`<user>`, `<domain>`, `<password>`). Vendor names are fine. In `core.md`, the context-checkpoint skill (plus a grep before each context commit), orchestrator, reviewer, rnd, rea, qa and the context/research READMEs.
+- chime 0.3.4: the question tone was killed at 5 s while a cold `powershell.exe` needs ~5 s (measured 4.9 s cold, 1.5 s warm), and one timeout silenced the session. Now each run gets 20 s, tones stop only after 3 failed runs in a row, and `/chime on` or `/chime test` tries again.
+- `apps.md` + `templates/app/dockerdesc.md`: container repos keep a paste-ready Docker Hub description that starts with the link to `https://github.com/AceRodnel14/<repo-name>`. It is excluded from the image.
+- SessionStart hook: loads the context file from the last-fetched `origin/main` (no pull needed), falling back to the checkout. Tests added.
+- Orchestrator and reviewer agents, release skill and README updated to match.
+
 ## 0.3.3 - 2026-10-27
 - CHANGELOG: removed the duplicate release-skill line from 0.3.1 (it belongs to 0.3.2).
 

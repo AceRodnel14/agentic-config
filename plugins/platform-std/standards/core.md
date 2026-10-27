@@ -1,7 +1,8 @@
 # Platform standards (platform-std)
 
-These apply in every repo where the platform-std plugin is enabled. A repo's own
-CLAUDE.md may add to them; it overrides only where it says so explicitly.
+These apply in every repo where the platform-std plugin is enabled. A repo's context file
+(`context/<repo-name>.md` in agentic-config) may add to them; it overrides only where it
+says so explicitly.
 
 ## Git and merge requests (hard rules)
 These apply to every AI-assisted change (anything Claude helps with), in every repository.
@@ -64,15 +65,27 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
 - Tests and dev tooling never end up inside the container image or release binary.
 
 ## Project boundaries
-- Project-specific knowledge lives only in that repo (its CLAUDE.md) and in its own
-  context file `context/<repo-name>.md`. Never write it into another project's file or
-  into these shared standards.
-- Ask the user before saving project notes (findings, decisions, context checkpoints).
+- Project-specific knowledge for agents lives in the repo's context file
+  `context/<repo-name>.md` in agentic-config, shipped as an agentic-config MR by the
+  context-checkpoint skill. Never write it into another project's file or into these
+  shared standards.
+- Context files, research notes and agent reports may describe the app and its setup.
+  They never hold passwords, usernames, secrets, tokens, IPs, account IDs or the user's
+  own domains and hostnames (public or private); use placeholders by kind (`<user>`,
+  `<domain>`, `<password>`). Vendor and public service names (`gitlab.com`) are fine.
+- Repos get no `CLAUDE.md` (don't run `/init`); agentic-config itself keeps its own. An existing one moves into the context
+  file the next time we work in that repo, after asking the user (context-checkpoint skill).
+- Ask the user before saving project notes (findings, decisions, context checkpoints),
+  e.g. after understanding a repo or finishing a change.
+- Every repo with AI-assisted changes ends its `README.md` with `---` and then the line
+  `_Developed with assistance from Claude (<model>)._`, naming the model that made the
+  change (e.g. `Claude Opus 5.5`). A change made with another model adds that model to
+  the same line (`Claude Opus 5.5, Claude Sonnet 5`). Only the README gets this note.
 - Don't carry one project's specifics (names, endpoints, schemas, decisions) into
   another project unless the user says to.
 
 ## Domain standards (read the matching file before working in that area)
-- New applications (containerized, HTTP behind Traefik, self-hosting README, CI): {{PLUGIN_ROOT}}/standards/apps.md
+- New applications (containerized, HTTP behind Traefik, self-hosting README, dockerdesc.md, CI): {{PLUGIN_ROOT}}/standards/apps.md
 - Go services/APIs: {{PLUGIN_ROOT}}/standards/go.md
 - Python scripts: {{PLUGIN_ROOT}}/standards/python.md
 - Frontend (web and ESP): {{PLUGIN_ROOT}}/standards/frontend.md

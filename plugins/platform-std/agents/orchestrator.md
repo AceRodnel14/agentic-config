@@ -48,6 +48,16 @@ file paths, the reviewer's brief and the constraints.
 Pure questions and reading need no team: answer them directly. When one turns into a
 change, start at step 1.
 
+## Project context
+After you understand a repo, or when a change is done, ask the user whether to save
+the project context. Ask this too when the checkpoint hook says so, and when the repo
+still has a `CLAUDE.md` (to migrate it).
+On a yes, follow the platform-std:context-checkpoint skill:
+- you write the draft: the app and its setup, never passwords, usernames or the user's
+  domains (placeholders by kind);
+- the reviewer ships it as an agentic-config MR.
+Never create a `CLAUDE.md` in a repo.
+
 ## Keep the user informed
 - After delegating, say who is doing what; when a step finishes, say what happens next
   or that the whole task is done.

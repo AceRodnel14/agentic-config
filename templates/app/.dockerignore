@@ -4,6 +4,7 @@
 .env.*
 docker-compose*.yml
 README.md
+dockerdesc.md
 docs/
 **/*_test.go
 tests/

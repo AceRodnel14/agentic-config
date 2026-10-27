@@ -1,7 +1,7 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { FINISHED_ARGV, QUESTION_ARGV, argvOf, isDue, parseArg } from '../hooks/register'
+import { FINISHED_ARGV, QUESTION_ARGV, TIMEOUT_MS, argvOf, isDue, isGivenUp, parseArg } from '../hooks/register'
 
 // Low-volume (5% amplitude) sine WAVs; the exact approved command strings.
 const QUESTION = [
@@ -117,4 +117,44 @@ test('outside WSL nothing runs, and a failing powershell.exe is swallowed', asyn
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await $.turn.complete({ ...complete })
   expect(ran).toEqual([])
+})
+
+test('a slow cold start gets time, and only repeated failures stop the tones', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.env(on, { WSL_DISTRO_NAME: 'Test' })
+  mock.store(on)
+  on('command.register', () => ({ value: { command: 'chime' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('tool.call', () => ({ result: {} }))
+  on('command.run', () => ({ text: '' }))
+  const timeouts: (number | undefined)[] = []
+  let exitCode = 1
+  on('process.run', (_, e) => {
+    timeouts.push(e.init?.timeoutMs)
+    return { value: { exitCode, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  expect(TIMEOUT_MS).toBeGreaterThanOrEqual(15_000)
+
+  const ask = async () => {
+    await $.tool.call({ tool: 'AskUserQuestion', questions: [] } as never)
+    await clock.advance(3100)
+  }
+  await ask() // fails (1)
+  await ask() // fails (2): still trying
+  exitCode = 0
+  await ask() // works: count resets
+  exitCode = 1
+  await ask()
+  await ask()
+  await ask() // third failure in a row: gives up
+  await ask()
+  expect(timeouts.length).toBe(6)
+  exitCode = 0
+  await $.command.run({ command: 'chime', args: 'on' }) // a way back
+  await ask()
+  expect(timeouts.length).toBe(7)
+  expect(timeouts.every(t => t === TIMEOUT_MS)).toBe(true)
+  expect(isGivenUp(2)).toBe(false)
+  expect(isGivenUp(3)).toBe(true)
 })

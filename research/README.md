@@ -9,5 +9,6 @@ Each note has a status: `proposed` (rnd's recommendation), `adopted` (the review
 accepted it; often it also becomes a `standards/*.md` section) or `rejected`.
 
 Generic knowledge only. Review notes before committing: they must never contain
-secrets, tokens, private hostnames, IPs or real account IDs, and project-specific
+secrets, tokens, passwords, usernames, IPs, real account IDs or the user's own domains
+and hostnames (public or private), and project-specific
 findings belong in `context/<repo>.md` instead.

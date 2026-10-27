@@ -46,7 +46,8 @@ _Updated: <YYYY-MM-DD> · Status: proposed | adopted | rejected · Repos: <where
 ## Evidence        (sources with URLs, spike commands and trimmed results, versions checked)
 ## Risks and open questions
 ```
-- Generic knowledge only: no secrets, tokens, private hostnames, IPs or account IDs, and
+- Generic knowledge only: no secrets, tokens, passwords, usernames, IPs, account IDs or the
+  user's own domains and hostnames (public or private), and
   no project-specific findings (those belong in the project's context file).
 - Status starts as `proposed`; set `adopted` or `rejected` when the reviewer decides.
 - Don't commit or push agentic-config; tell the orchestrator the path you wrote, and it

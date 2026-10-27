@@ -83,3 +83,47 @@ def test_mod_is_never_flagged(tmp_path):
     commit_plugin(repo, "0.2.0")
     out = run_hook(tmp_path, repo, {"version": "0.1.0", "gitCommitSha": sha})
     assert "systemMessage" not in out
+
+
+def run_context_hook(tmp_path: Path, repo: Path) -> str:
+    project = tmp_path / "myproj"
+    project.mkdir(exist_ok=True)
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "CLAUDE_CONFIG_DIR": str(tmp_path / "config"),
+        "CLAUDE_PLUGIN_ROOT": str(PLUGIN_ROOT),
+        "CLAUDE_PLUGIN_OPTION_CONTEXT_REPO_PATH": str(repo),
+    }
+    out = subprocess.run(
+        [sys.executable, str(HOOK)],
+        input=json.dumps({"cwd": str(project)}),
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    ).stdout
+    return json.loads(out)["hookSpecificOutput"]["additionalContext"]
+
+
+def test_context_from_origin_main_wins_over_checkout(tmp_path):
+    repo = make_repo(tmp_path)
+    (repo / "context").mkdir()
+    (repo / "context/myproj.md").write_text("merged on main\n")
+    commit_plugin(repo, "0.1.0")  # commits everything and points origin/main at it
+    (repo / "context/myproj.md").write_text("stale checkout\n")
+    ctx = run_context_hook(tmp_path, repo)
+    assert "merged on main" in ctx and "stale checkout" not in ctx
+
+
+def test_context_falls_back_to_working_tree(tmp_path):
+    repo = make_repo(tmp_path)
+    commit_plugin(repo, "0.1.0")
+    (repo / "context").mkdir()
+    (repo / "context/myproj.md").write_text("local only\n")
+    assert "local only" in run_context_hook(tmp_path, repo)
+
+
+def test_no_context_mentions_mr(tmp_path):
+    repo = make_repo(tmp_path)
+    commit_plugin(repo, "0.1.0")
+    assert "context/myproj.md to agentic-config through an MR" in run_context_hook(tmp_path, repo)

@@ -2,6 +2,9 @@
 description: Version, commit, push and open the GitLab MR for changes in this agentic-config repo (ai/<version> branch + CHANGELOG section). Use whenever changes in this repo are ready to ship.
 ---
 
+Not for context-only changes (`context/<repo>.md`): those ship as `ai/context-<repo>`
+MRs through the platform-std:context-checkpoint skill, with no CHANGELOG entry or version bump.
+
 ## Pick the version
 1. `git fetch origin --prune`.
 2. Released version = the highest `## X.Y.Z` heading in `git show origin/main:CHANGELOG.md`.

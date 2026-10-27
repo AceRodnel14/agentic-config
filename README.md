@@ -9,7 +9,7 @@ plugins/platform-std/             always-on standards plugin
   standards/                      core + Go, Python, frontend, containers, GitLab CI, OpenTofu
   agents/                         orchestrator (main session), reviewer, rnd, qa, rea, backend, frontend, infra
   settings.json                   makes orchestrator the main-session agent
-  skills/context-checkpoint/      saves project context into context/
+  skills/context-checkpoint/      ships project context to context/ as an MR
   skills/esp-board/               /platform-std:esp-board [start|stop]  (board init via usbipd)
   hooks/hooks.json + scripts/     session_start, guard, context_checkpoint
 plugins/agent-watch/              mod: animated subagent band + Agents pane (/agent-watch)
@@ -18,7 +18,7 @@ plugins/burn-meter/               mod: plan usage (5h, 1w) in the band above the
 plugins/chime/                    mod: tones on the Windows host (WSL) when Claude asks or finishes (/chime)
 context/<repo-name>.md            flattened context, one file per consuming repo
 research/<topic>.md               rnd's research notes, one per topic (generic, cross-repo)
-templates/                        consuming-repo CLAUDE.md + settings, WSL user settings
+templates/                        consuming-repo settings, app starters, WSL user settings
 templates/app/                    new Go app (backend): code, Dockerfile, compose (+Traefik), CI, self-hosting README
 templates/app-web/                overlay for Go + React/Vite UI embedded in the binary
 .claude/skills/release/           this repo's ai/<version> + MR workflow
@@ -194,7 +194,8 @@ add the marketplace by URL: `claude plugin marketplace add https://gitlab.com/<O
 1. Copy `templates/settings.json` to `<repo>/.claude/settings.json` and replace
    `<OWNER>/<REPO>`. Teammates who trust the repo are prompted to add the
    marketplace and enable `platform-std`.
-2. Copy `templates/CLAUDE.md` to the repo root and fill in the TODOs.
+2. Don't add a `CLAUDE.md`: the repo's context lives in `context/<repo-name>.md` here,
+   saved through the `context-checkpoint` skill (an existing one is migrated when the repo is next worked on).
 
 ## How the agents get used
 
@@ -220,11 +221,13 @@ in-process (arrow keys + Enter in the agent panel); `"teammateMode": "tmux"` in
 
 A `UserPromptSubmit` hook reads the session transcript's latest token usage.
 The first time usage crosses `checkpoint_pct` in a session, you get a notice and
-Claude asks whether to save a checkpoint. If you agree, the `context-checkpoint` skill merges a flattened summary into
-`<context_repo_path>/context/<repo-name>.md`. The `SessionStart` hook loads that
-file into every new session in the repo.
+Claude asks whether to save a checkpoint. It also asks after it has learned how a repo works,
+and when a change is done. If you agree, the orchestrator drafts a flattened summary. The
+reviewer then opens an `ai/context-<repo-name>` MR with `context/<repo-name>.md` in this repo.
+It works from a git worktree on `origin/main`, so your checkout is left alone. The `SessionStart`
+hook loads that file from the last-fetched `origin/main` (no pull needed; falls back to the checkout) into every new session in the repo.
 
-Nothing is committed automatically: review and commit `context/` yourself.
+You merge the context MR; it needs no CHANGELOG entry or version bump.
 Run `/platform-std:context-checkpoint` any time to save manually.
 
 ## Develop

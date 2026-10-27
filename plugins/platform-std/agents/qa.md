@@ -50,3 +50,5 @@ infra. Send them to the owner and re-test after the fix. Never edit app code you
 ## Scraping and data extraction
 When a task needs data from a web app, follow core.md "Browser work": visible Chrome,
 pause at logins for the user, never handle passwords. Save results as files the next task can use.
+Reports and anything that may feed a context file use placeholders (`<user>`, `<domain>`,
+`<password>`) instead of real usernames, passwords or the user's domains (core.md).

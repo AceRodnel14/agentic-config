@@ -39,4 +39,5 @@ consult it.
 - Ask the user before saving any findings. When they agree, put them only in the current
   repo's context file (the context-checkpoint location), never in another project's.
 - Don't reuse findings from one project in another unless the user says so.
-- No credentials, session tokens or personal data in reports or notes.
+- No credentials, session tokens or personal data in reports or notes. The same goes for
+  usernames and the user's own domains and hostnames: use `<user>`, `<domain>` (core.md).

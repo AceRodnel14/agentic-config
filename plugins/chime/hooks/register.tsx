@@ -5,6 +5,12 @@ const running = atom({ plugin: 'chime', key: 'running' } as const, [])
 const lastQuestionAt = atom({ plugin: 'chime', key: 'lastQuestionAt' } as const, -Infinity)
 
 const DEBOUNCE_MS = 3000
+// A cold powershell.exe takes ~5 s to start and build the tone (measured 4.9 s cold, 1.5 s
+// warm), so the old 5 s limit killed it and silenced the session. Give it room, and stop
+// trying only after several failures in a row. Runs may overlap (3 s debounce vs 20 s
+// limit); that is fine, as only the two fixed tone commands ever run.
+export const TIMEOUT_MS = 20_000
+export const MAX_FAILURES = 3
 const STORE_KEY = 'isOn'
 
 // ===== The only two commands this mod may run (fixed, no input ever goes into them) =====
@@ -58,22 +64,26 @@ export function parseArg(args: unknown): 'on' | 'off' | 'test' | undefined {
 
 // ===== Playing =====
 
-// Module state: set when powershell.exe turned out unreachable, so nothing is tried again.
-let isUnreachable = false
+// Module state: failed runs in a row; at MAX_FAILURES nothing is tried again this session.
+let failures = 0
+
+export function isGivenUp(count: number): boolean {
+  return count >= MAX_FAILURES
+}
 
 // Only under WSL (interop), and never throws or waits: failures are swallowed.
 async function play($: EngineInterface, tone: Tone): Promise<void> {
   try {
-    if (isUnreachable) return
+    if (isGivenUp(failures)) return
     const inWsl = (await $.env.get('WSL_DISTRO_NAME')) ?? (await $.env.get('WSL_INTEROP'))
     if (!inWsl) return
     void $.process
-      .run([...argvOf(tone)], { timeoutMs: 5_000 })
+      .run([...argvOf(tone)], { timeoutMs: TIMEOUT_MS })
       .then(run => {
-        if (run.exitCode !== 0) isUnreachable = true
+        failures = run.exitCode === 0 ? 0 : failures + 1
       })
       .catch(() => {
-        isUnreachable = true
+        failures += 1
       })
   } catch {
     // A tone is never worth failing a hook for.
@@ -99,12 +109,13 @@ async function question($: EngineInterface): Promise<void> {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'chime', description: 'Question and finished tones on the Windows host: on, off or test' })
-    isUnreachable = false
+    failures = 0
     return next(e)
   })
 
   on('command.run', { command: 'chime' }, async ($, e) => {
     const arg = parseArg((e as { args?: unknown }).args)
+    if (arg === 'test' || arg === 'on') failures = 0 // a way back after giving up
     if (arg === 'test') {
       await play($, 'question')
       await play($, 'finished')
