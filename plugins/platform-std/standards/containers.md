@@ -33,6 +33,24 @@ New apps start from agentic-config `templates/app/`; app baseline in apps.md.
 - No arch `nodeSelector`/affinity; rely on multi-arch images.
 - Secrets come from Kubernetes Secrets or a secret manager, never from manifests in git.
 
+### Validate offline (no cluster access; the guard denies apply, create, delete, install, ...)
+Run from the manifests repo root and fix what fails before review. kubeconform matches
+CI's `lint_infra` job; the rest is local only.
+- Schemas (CI flags), on the changed files or the whole repo:
+  `kubeconform -summary -ignore-missing-schemas -schema-location default -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' -ignore-filename-pattern '(^|/)values\.ya?ml$|^template/' <files>`.
+  New files: add `-strict` (unknown fields fail). A skipped CRD kind (no schema) needs a
+  manual read against the operator's docs.
+- Best practices: `kube-linter lint <changed app dir>` (requests/limits, probes, non-root,
+  read-only root filesystem). Fix findings in what you changed; report findings in
+  untouched files, don't fix them unasked.
+- YAML: `yamllint -d relaxed <files>` (CI runs yamllint too).
+- Helm: `helm lint <chart> -f <values>`, then `helm template <release> <chart> -f <values> | kubeconform -strict -summary -`.
+- Kustomize: `kubectl kustomize <dir> | kubeconform -strict -summary -`.
+- Allowed kubectl/helm: reads and rendering only (`get`, `describe`, `explain`, `kustomize`,
+  `diff`, `helm template/lint/show/repo`). Never `--dry-run=server`: it reaches the cluster.
+- On the trusted WSL the tools live in `~/.local/bin` (prefix it to `PATH` if a command is
+  not found); elsewhere ask before installing them.
+
 ## LXC (Proxmox)
 - Follow the Proxmox community helper-script conventions; document what was changed
   on the container so it can be rebuilt.

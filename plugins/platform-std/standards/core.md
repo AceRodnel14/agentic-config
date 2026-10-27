@@ -82,18 +82,22 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
 - ESP32/Arduino (PlatformIO), incl. connecting boards to WSL: {{PLUGIN_ROOT}}/standards/embedded.md
 
 ## Agents and how they work together
+- `platform-std:orchestrator` is the main session in every repo (platform-std's
+  `settings.json`) and the team lead: it consults the reviewer on every change, sends
+  each task to its owner, and does tasks no teammate owns itself.
+- `platform-std:rnd` researches topics not tackled yet (no standard or precedent):
+  options, sources, throwaway spikes, a recommendation and proposed standards text.
 - `platform-std:backend`, `platform-std:frontend`, `platform-std:infra` implement
   changes in their area.
 - `platform-std:qa` tests from the outside with the reviewer: test cases from the reviewer's
   feature list, smoke tests in a temporary compose environment; fixes go to the owner.
 - `platform-std:rea` reverse-engineers existing apps (usually web apps) and asks the
   reviewer whether and how each piece can be built in the target stack.
-- `platform-std:reviewer` briefs the others on standards before larger work, reviews
-  every change, and finalises the MR (`ai/` branch, `AI-ed: ` commits and title, push,
-  MR description).
-- Teams by default (the user's standing request, in every repo): for any task that
-  changes code, infra or CI, start an agent team with the platform-std:team skill
-  without being asked. Questions, reading and one-line fixes stay in the main session.
+- `platform-std:reviewer` briefs on standards before every change, reviews every
+  teammate's (and the orchestrator's) work, and finalises the MR (`ai/` branch,
+  `AI-ed: ` commits and title, push, MR description).
+- Always a team (the user's standing request, in every repo): every change runs through
+  the orchestrator and the reviewer. Pure questions and reading need no teammates.
 - Teammates are spawned only when their area is needed; one that has finished stays
   idle on standby and is messaged for later work in its area, never re-spawned.
 - Progress: always keep a short summary of what is happening now; when a step finishes,
@@ -101,6 +105,6 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
 - Commands for the user to run in sequence go in ONE fenced `bash` block, one per line, so a
   single copy gets them all (overrides any one-command-per-block default). Separate blocks
   only for alternatives or commands run at different times.
-- Flow: reviewer brief/spec → QA writes the test plan from it, in parallel with → implementers build +
+- Flow: orchestrator → reviewer brief/spec (rnd first when the topic is new) → QA writes the test plan from it, in parallel with → implementers build +
   self-test → reviewer review + QA runs the plan and smoke-tests → fixes by owners → MR.
   Reverse-engineering: rea ⇄ reviewer (feasibility) → plan → implementers → reviewer → MR.

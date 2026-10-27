@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0 - 2026-10-27
+- New agent `platform-std:orchestrator`, the main session in every repo with platform-std enabled (new plugin `settings.json`: `"agent": "orchestrator"`): team lead that knows each teammate's area, consults the reviewer before every change, sends tasks to their owners as named teammates, and does tasks no teammate owns itself. Pure questions need no team.
+- New agent `platform-std:rnd` (team name **rnd**): researches topics not tackled yet (no standard or precedent): primary sources, two or three options, throwaway spikes in a temp folder, a recommendation and proposed standards text; never changes project code.
+- Reviewer: consulted by the orchestrator before every change; flags uncovered topics for rnd and turns its recommendation into the brief (research moved to rnd); reviews every teammate's work and the orchestrator's own.
+- `core.md`: always a team, led by the orchestrator; flow starts orchestrator → reviewer (rnd first for new topics).
+- Removed the `/platform-std:team` skill: the orchestrator now runs every session as a team.
+- Reviewer shares the current standards with every teammate on the task: the standards files and rules that apply, the repo's pinned versions and anything deprecated, and the validation commands to run before hand-off.
+- Infra: always works from the reviewer's brief (asks for one if missing) and validates everything before hand-off; Kubernetes is validated offline with no cluster access.
+- `containers.md`: new "Validate offline" chain for Kubernetes: kubeconform with CI's `lint_infra` flags (`-strict` for new files), kube-linter on changed apps, yamllint, `helm lint` + `helm template | kubeconform`, `kubectl kustomize | kubeconform`. Checked on kubernetes-manifests: 260/261 resources valid, 1 skipped.
+- Guard denies kubectl/helm commands that change a cluster: only reads, rendering and linting run (`get`, `describe`, `explain`, `kustomize`, `diff`, `config view`, `auth can-i`, `helm template/lint/show/repo/...`); `apply`, `create`, `delete`, `install`, `upgrade`, `--dry-run=server` and the rest are denied, also behind `sudo`/`xargs`/`bash -c`. Heredoc text and arguments (`grep kubectl`) don't trigger it.
+- Guard: `.substitute` named only as a search exclusion (`grep --exclude=.substitute`, `rg -g '!.substitute'`, git pathspec `':!.substitute'`) is allowed, as gitlab-ci.md already told agents to do; reading it stays denied.
+- `gitlab-ci.md`: repos are private GitLab projects, GitHub is a backup copy only. New "Sensitive values in a change" (Secrets under GitLab-only paths; name the kind of value that needs a mapping, never the value) and "Mirror preview" (rebuild the scrubbed GitHub copy in scratch with the script's output discarded, report file names and counts only, delete it after).
+- Infra: follows both for infra repos such as kubernetes-manifests and reports the mirror preview before hand-off.
+- rnd takes a note per topic in agentic-config `research/<topic-slug>.md` (question, recommendation, alternatives, evidence, risks; status proposed/adopted/rejected set from the reviewer's decision), reads existing notes first and builds on them; the orchestrator and reviewer check the notes before calling a topic new. Generic knowledge only, no secrets or project-specific findings; rnd doesn't commit them, the user ships them. New `research/README.md`.
+- `context/kubernetes-manifests.md`: where credentials live (mostly inline, scrubbed for the mirror), Secrets outside `secrets/`, mirror preview and validation results.
+
 ## 0.2.2 - 2026-10-26
 - chime: quieter tones: 5% amplitude (was 20%), picked by ear after trying 10% and 5%.
 

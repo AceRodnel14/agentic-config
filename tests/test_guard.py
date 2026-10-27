@@ -87,7 +87,16 @@ def test_push_from_main_denied(repo: Path) -> None:
     assert decision("git push", repo) == "deny"
 
 
-@pytest.mark.parametrize("command", ["cat .substitute", "sed -n 1p ../repo/.substitute", "cp .substitute /tmp/x"])
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cat .substitute",
+        "sed -n 1p ../repo/.substitute",
+        "cp .substitute /tmp/x",
+        "grep -rn --exclude=.substitute x . && cat .substitute",
+        "grep -n pass .substitute --exclude=.substitute.sh",
+    ],
+)
 def test_substitute_command_denied(repo: Path, command: str) -> None:
     assert decision(command, repo) == "deny"
 
@@ -99,6 +108,10 @@ def test_substitute_command_denied(repo: Path, command: str) -> None:
         "./.substitute.sh",
         'git commit -m "AI-ed: doc .substitute"',
         'git push -u origin ai/topic -o merge_request.description="explains .substitute"',
+        "grep -rn --exclude=.substitute homelab .",
+        "grep -rl --exclude .substitute --exclude-dir=.git homelab .",
+        "rg -l -g '!.substitute' homelab",
+        "git grep -l homelab -- . ':!.substitute'",
     ],
 )
 def test_substitute_script_allowed(repo: Path, command: str) -> None:
@@ -112,3 +125,45 @@ def test_substitute_file_denied(repo: Path, tool: str) -> None:
 
 def test_mnt_denied(repo: Path) -> None:
     assert decision("", repo, tool="Read", file_path="/mnt/c/Users/x.txt") == "deny"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "kubectl apply -f app/",
+        "kubectl -n web apply --dry-run=server -f app/",
+        "kubectl --context prod delete pod x",
+        "kubectl create deployment x --image=y --dry-run=client -o yaml",
+        "kubectl config use-context prod",
+        "kubectl auth reconcile -f rbac.yml",
+        "sudo kubectl rollout restart deploy/x",
+        "find . -name '*.yml' | xargs kubectl apply -f",
+        "bash -c 'kubectl delete ns x'",
+        "cat <<'EOF' > a.yml\nkind: Pod\nEOF\nkubectl apply -f a.yml",
+        "helm install x ./chart",
+        "helm upgrade --install x ./chart -n web",
+        "helm uninstall x",
+    ],
+)
+def test_cluster_change_denied(repo: Path, command: str) -> None:
+    assert decision(command, repo) == "deny"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "kubectl kustomize app/ | kubeconform -strict -summary -",
+        "kubectl get pods -n web",
+        "kubectl explain deployment.spec",
+        "kubectl config view",
+        "kubectl auth can-i list pods",
+        "helm lint ./chart",
+        "helm template x ./chart | kubeconform -summary -",
+        "helm repo add bitnami https://charts.bitnami.com/bitnami",
+        "grep -rn kubectl apply docs/",
+        'git commit -m "AI-ed: never kubectl apply from here"',
+        "cat <<'EOF' > notes.md\nkubectl apply -f app/\nEOF",
+    ],
+)
+def test_cluster_read_only_allowed(repo: Path, command: str) -> None:
+    assert decision(command, repo) == "allow"

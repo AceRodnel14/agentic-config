@@ -1,0 +1,13 @@
+# Research notes
+
+One file per topic: `<topic-slug>.md`, written by the `platform-std:rnd` agent when it
+researches something the standards and repos don't cover yet. The orchestrator and the
+reviewer check here before sending a topic to rnd, and rnd builds on an existing note
+instead of starting over.
+
+Each note has a status: `proposed` (rnd's recommendation), `adopted` (the reviewer
+accepted it; often it also becomes a `standards/*.md` section) or `rejected`.
+
+Generic knowledge only. Review notes before committing: they must never contain
+secrets, tokens, private hostnames, IPs or real account IDs, and project-specific
+findings belong in `context/<repo>.md` instead.

@@ -7,8 +7,8 @@ launchers, plus a flattened "project context" store for my other repos.
 .claude-plugin/marketplace.json   marketplace "agentic-config"
 plugins/platform-std/             always-on standards plugin
   standards/                      core + Go, Python, frontend, containers, GitLab CI, OpenTofu
-  agents/                         reviewer, qa, rea, backend, frontend, infra
-  skills/team/                    agent-team launcher (default for changes; /platform-std:team <task>)
+  agents/                         orchestrator (main session), reviewer, rnd, qa, rea, backend, frontend, infra
+  settings.json                   makes orchestrator the main-session agent
   skills/context-checkpoint/      saves project context into context/
   skills/esp-board/               /platform-std:esp-board [start|stop]  (board init via usbipd)
   hooks/hooks.json + scripts/     session_start, guard, context_checkpoint
@@ -17,6 +17,7 @@ plugins/change-scope/             mod: Changes pane by folder (/changes) + ask-b
 plugins/burn-meter/               mod: plan usage (5h, 1w) in the band above the prompt; /burn-meter pane with bars
 plugins/chime/                    mod: tones on the Windows host (WSL) when Claude asks or finishes (/chime)
 context/<repo-name>.md            flattened context, one file per consuming repo
+research/<topic>.md               rnd's research notes, one per topic (generic, cross-repo)
 templates/                        consuming-repo CLAUDE.md + settings, WSL user settings
 templates/app/                    new Go app (backend): code, Dockerfile, compose (+Traefik), CI, self-hosting README
 templates/app-web/                overlay for Go + React/Vite UI embedded in the binary
@@ -29,8 +30,9 @@ templates/app-web/                overlay for Go + React/Vite UI embedded in the
 | :- | :- |
 | Standards and saved project context in every session | `SessionStart` hook prints `standards/core.md` + `context/<repo>.md` |
 | Warn when installed agentic-config plugins are behind `origin/main` | `SessionStart` hook shows a warning with the update commands |
-| Agent teams by default for code/infra/CI changes; idle teammates stay on standby | guidance in `standards/core.md` + `skills/team` |
+| Every session is a team led by the orchestrator; idle teammates stay on standby | plugin `settings.json` (`agent`) + `agents/orchestrator.md` |
 | No push to main/master, no MR merges, `ai/` branches, `AI-ed: ` commit and MR-title prefix | `PreToolUse` guard denies |
+| No cluster changes from here: kubectl/helm only read, render and lint (apply, create, delete, install, upgrade, `--dry-run=server` denied) | `PreToolUse` guard denies |
 | Infra repos' `.substitute` (real sensitive values) never read or written by Claude | `PreToolUse` guard denies |
 | Windows host (`/mnt/<drive>/`, `*.exe`, PowerShell) | guard asks + `ask` rules in WSL user settings |
 | Off the trusted WSL: ask before every change | guard asks unless `AGENTIC_TRUSTED_HOST=1` |
@@ -196,17 +198,18 @@ add the marketplace by URL: `claude plugin marketplace add https://gitlab.com/<O
 
 ## How the agents get used
 
-- **Automatic delegation (subagents)**: Claude picks an agent when your request
-  matches its `description`. `reviewer` says "use proactively", so it tends to run
-  after changes. You can also name it: "have the infra agent look at this".
-- **Agent team (on demand)**: `/platform-std:team <task>` asks the lead to spawn
-  backend/frontend/infra teammates as needed, plus the reviewer, with a shared
-  task list and direct messaging. It's a slash command, so a team starts only
-  when you ask (or ask in plain words: "spawn an agent team for ...").
+- **Orchestrator as the main session**: platform-std's `settings.json` sets
+  `"agent": "orchestrator"`, so every session in a repo with the plugin enabled runs
+  as `platform-std:orchestrator`, the team lead. It consults the reviewer on every
+  change, sends new topics to rnd, hands each task to its owner (rea, backend,
+  frontend, infra, qa) as a named teammate, and does tasks nobody owns itself. The
+  reviewer reviews everyone's work, the orchestrator's included, and finalises the MR.
+- A user-level `"agent"` in `~/.claude/settings.json` or `claude --agent <name>`
+  overrides the plugin default for a session.
 
-Caveat: while `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` is set, any subagent Claude
-*names* launches as a teammate, so small teams can form without the command. Set
-it to `0` in a repo that should only ever use plain subagents.
+Teammates form only while `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` is set (both
+settings templates set it); without it the orchestrator's named agents run as plain
+subagents.
 
 Teams need an interactive session (not `claude -p`), cost noticeably more tokens,
 and teammates don't get the agent's `skills` frontmatter. Default display is

@@ -7,8 +7,8 @@ Central Claude Code plugin marketplace (`agentic-config`) for the user's repos, 
 
 ## Stack and layout
 - `.claude-plugin/marketplace.json`: one plugin, `platform-std` (`./plugins/platform-std`).
-- `plugins/platform-std/`: `standards/*.md`, `agents/` (reviewer, qa, backend, frontend,
-  infra, rea), `skills/` (team, context-checkpoint), `hooks/hooks.json`, `scripts/*.py`.
+- `plugins/platform-std/`: `standards/*.md`, `agents/` (orchestrator, reviewer, rnd, qa,
+  backend, frontend, infra, rea), `settings.json` (orchestrator = main agent), `skills/` (context-checkpoint, esp-board), `hooks/hooks.json`, `scripts/*.py`.
 - `templates/`: consuming-repo `CLAUDE.md` and `settings.json`, `user-settings.wsl.json`.
 - `.claude/skills/release/`: versioning + MR workflow for this repo.
 

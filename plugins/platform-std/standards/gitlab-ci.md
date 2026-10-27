@@ -66,7 +66,8 @@ stages: [validate, build, sync, cleanup]
   `GITHUB_TOKEN`, `GITHUB_SPACE`, `DOCKERHUB_USER`, `DOCKERHUB_TOKEN`.
 
 ## GitHub mirrors
-Every repo is mirrored to `github.com/$GITHUB_SPACE/<project>` by the sync job: clone
+All repos are private GitLab projects; GitLab is where work happens. GitHub holds a
+backup copy only: never open MRs, issues or changes there. Every repo is mirrored to `github.com/$GITHUB_SPACE/<project>` by the sync job: clone
 both sides, `rsync --checksum --delete` GitLab over GitHub (minus `.git`), commit
 `[SyncWithGitLab <sha>] <subject>`, push the same branch. The GitHub repo must exist
 first. GitHub copies are public clones: nothing sensitive may reach them.
@@ -95,6 +96,29 @@ recursive searches, so exclude it from them (`grep -r --exclude=.substitute`, `r
 something sensitive (password, token, IP, hostname, path), tell the user which kind of
 value needs a mapping, and leave the file to them, or put the file under a path
 `gitignore` excludes.
+
+### Sensitive values in a change (agents)
+- Passwords, tokens, keys: prefer a Secret under a GitLab-only path (`secrets/`, listed in
+  `gitignore`) referenced with `secretKeyRef`/`secretRef`. If the repo's pattern for that
+  app is an inline value, keep it, and tell the user which kind of value needs a mapping.
+- Internal hosts use `<app>.homelab` (already mapped). New IPs, usernames, emails or
+  external hostnames: name the kind for the user, never the value.
+- Never put real values in reports, MR descriptions, commit messages or chat.
+
+### Mirror preview (check what GitHub would get, without seeing any mapping)
+Run in a fresh scratch folder, the script's output discarded (it echoes every mapping):
+```bash
+S=<scratch>/mirror-preview; mkdir "$S"
+git -C <repo> archive HEAD | tar -x -C "$S"   # or rsync -a --exclude=.git <repo>/ "$S"/ for uncommitted work
+cd "$S" && git init -q && mv -f gitignore .gitignore && ./.substitute.sh >/dev/null 2>&1
+git add -A && git ls-files | wc -l
+git grep -l -I -E '\.homelab\b'               # plus each new value the change added
+```
+- Report file names and counts only, never matching lines. Any hit = a missing mapping
+  or a file that belongs under an ignored path: tell the user.
+- Check that no dotfile other than `.gitignore`/`.gitlab-ci.yml` and nothing under
+  `secrets/` or `ssl/` is in `git ls-files`.
+- Delete the preview folder when done (it holds real values).
 
 ### Guide for the user (creating or extending `.substitute`)
 Based on how `.substitute.sh` parses it:

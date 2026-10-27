@@ -45,6 +45,18 @@ Default for new apps: **autoscaling + https**. Known exceptions:
   `mongo-express`, `qr-code`, `eacer.subnet-scanner`, `eacer.watchlist`.
 - `code`: separate amd64/arm64 folders, each pinned to its arch.
 
+## Sensitive data (checked 2026-10-27, names and counts only)
+- Most credentials are inline env values in the app manifests (about 15 files with
+  `*PASS*`/`*TOKEN*`/`*SECRET*` env names); `.substitute` scrubs them for GitHub. Only 3
+  files use `secretKeyRef`/`secretRef`.
+- `secrets/` (2 Secret files) and `ssl/` stay in GitLab. Secrets outside it, mirrored
+  scrubbed: `prometheus/extra-configs.yml`, `apache-guacamole/00_secrets.yml`,
+  `hoppscotch/secrets.yml` (candidate to move under `secrets/`; ask first).
+- Mirror preview: 178 files reach GitHub, dotfiles only `.gitignore` + `.gitlab-ci.yml`,
+  nothing from `secrets/`/`ssl/`, no `.homelab` host left; `homelab-tls` secret names remain.
+- Validation: kubeconform (CI flags) 260/261 valid, 1 skipped; kube-linter flags missing
+  requests/limits in older apps (e.g. `adminer`); fix only when touching them.
+
 ## Gotchas
 - `.substitute` order matters (specific values before the domain suffix and subnets).
 - `.substitute.sh` scans the whole GitHub working copy including `.git/`.

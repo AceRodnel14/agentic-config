@@ -1,8 +1,8 @@
 {
   "name": "platform-std",
   "displayName": "Platform Standards",
-  "version": "0.2.1",
-  "description": "Shared standards, agents (reviewer, qa, rea, backend, frontend, infra), an agent-team launcher, git/MR guard rails and project-context checkpointing",
+  "version": "0.3.0",
+  "description": "Shared standards, an orchestrator main session leading a team (reviewer, rnd, qa, rea, backend, frontend, infra), git/MR guard rails and project-context checkpointing",
   "author": {
     "name": "TODO-owner-name"
   },
