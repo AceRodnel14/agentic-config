@@ -33,3 +33,8 @@ description: Version, commit, push and open the GitLab MR for changes in this ag
   Re-send it on every push so the MR stays current.
 - The Summary ends with `<p>AI-assisted change (ai/ branch, AI-ed: title).</p>`.
 - Report the MR URL from the push output. Never merge; the user merges.
+- After the MR URL, give the user the post-merge commands in ONE bash block (core.md):
+  `git -C <repo> switch main`, `git -C <repo> pull --ff-only`,
+  `claude plugin marketplace update agentic-config`, then `claude plugin update <plugin>@agentic-config`
+  per plugin whose version changed (none changed: say so, omit those lines); then say to restart
+  Claude Code sessions. `<repo>` is this checkout. The user runs them after merging; never run them yourself.
