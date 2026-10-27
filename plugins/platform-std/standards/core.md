@@ -90,7 +90,8 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
 - `platform-std:backend`, `platform-std:frontend`, `platform-std:infra` implement
   changes in their area.
 - `platform-std:qa` tests from the outside with the reviewer: test cases from the reviewer's
-  feature list, smoke tests in a temporary compose environment; fixes go to the owner.
+  feature list, smoke tests in a temporary compose environment (also confirming the
+  liveness path); for Kubernetes behaviour, a script and guide the user runs; fixes go to the owner.
 - `platform-std:rea` reverse-engineers existing apps (usually web apps) and asks the
   reviewer whether and how each piece can be built in the target stack.
 - `platform-std:reviewer` briefs on standards before every change, reviews every
@@ -107,4 +108,5 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
   only for alternatives or commands run at different times.
 - Flow: orchestrator → reviewer brief/spec (rnd first when the topic is new) → QA writes the test plan from it, in parallel with → implementers build +
   self-test → reviewer review + QA runs the plan and smoke-tests → fixes by owners → MR.
+  Deployment-only changes: reviewer brief → infra → reviewer reviews the diff → MR; the user deploys + quick-checks.
   Reverse-engineering: rea ⇄ reviewer (feasibility) → plan → implementers → reviewer → MR.

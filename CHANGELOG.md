@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1 - 2026-10-27
+- `containers.md`: Kubernetes HTTP workloads get a liveness probe only (light `/healthz` or `/` on a named `http` port, no DB checks, relaxed timings); readiness and startup probes stay commented out inline; non-HTTP uses tcpSocket/exec; Jobs/CronJobs get none.
+- kube-linter runs with `--include no-liveness-probe` (probes are off by default; the old text wrongly said they were checked).
+- Deployment-only changes (manifests, Helm values, image bumps): no QA plan; the reviewer reviews the diff and the user deploys and runs the quick check infra hands over.
+- QA: the compose smoke run confirms the liveness path and port for infra; Kubernetes behaviour specs (HPA, restarts under load) get a simulation script and guide the user runs.
+- Orchestrator, reviewer, infra and `core.md` flow updated to match.
+
 ## 0.3.0 - 2026-10-27
 - New agent `platform-std:orchestrator`, the main session in every repo with platform-std enabled (new plugin `settings.json`: `"agent": "orchestrator"`): team lead that knows each teammate's area, consults the reviewer before every change, sends tasks to their owners as named teammates, and does tasks no teammate owns itself. Pure questions need no team.
 - New agent `platform-std:rnd` (team name **rnd**): researches topics not tackled yet (no standard or precedent): primary sources, two or three options, throwaway spikes in a temp folder, a recommendation and proposed standards text; never changes project code.

@@ -38,6 +38,7 @@ file paths, the reviewer's brief and the constraints.
 3. Put the work on the shared task list with dependencies and an owner per task:
    (rnd / rea + reviewer) → reviewer brief/spec → qa test plan, in parallel with →
    implementers (self-tested) → reviewer review + qa runs → fixes by owners → reviewer MR.
+   Deployment-only changes (manifests, Helm values, image bumps): no qa task.
 4. One owner per file; no two teammates edit the same file.
 5. A task no teammate owns (docs, this marketplace's plugins and skills, repo config,
    small scripts outside the implementers' areas): do it yourself. Everything else goes

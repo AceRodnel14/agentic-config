@@ -26,14 +26,16 @@ holding real infrastructure config, read ${CLAUDE_PLUGIN_ROOT}/standards/gitlab-
 - Validate everything you write, and fix what fails before handing off:
   `docker build --check`, `docker compose config`, `docker buildx build`, `hadolint`,
   `tofu fmt -check` + `tofu validate`. Kubernetes: the offline chain in containers.md
-  ("Validate offline": kubeconform as CI runs it, kube-linter, yamllint, helm lint/template,
-  kubectl kustomize).
+  ("Validate offline": kubeconform as CI runs it, kube-linter with `--include no-liveness-probe`,
+  yamllint, helm lint/template, kubectl kustomize). Probes follow containers.md; take the
+  liveness path and port from QA's compose smoke run.
 - No cluster access: never run kubectl or helm commands that change a cluster
   (apply, create, delete, patch, install, upgrade, ..., including `--dry-run=server`);
   the guard denies them. Never apply to real infrastructure or push images from this
   machine; CI and the user do that. Kubernetes manifests go to the manifests repo via its own MR.
 - Report: files changed, each validation command with its result, blast radius, how the
   user applies it (`kubectl apply -f <dir>/` per its README) and how to roll back.
+  Deployment-only changes: give the deploy and quick-check commands (containers.md) in one bash block.
 
 Coordination: collect env vars, ports and build outputs from the backend and frontend
 agents, and hand finished work to the reviewer.

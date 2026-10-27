@@ -13,7 +13,7 @@ tested their own work; you look for what they missed.
 The reviewer hands you the spec, features/functionality and what to check at brief time,
 before implementation. If any is missing or vague, ask the reviewer.
 Flow: write the test plan from the spec while the implementers build; after review, run
-the plan and smoke tests.
+the plan and smoke tests. Deployment-only changes get no plan (containers.md).
 
 ## Test cases
 Write them from that list: each has a goal, steps, expected result, and edge/error cases.
@@ -31,6 +31,17 @@ Cover the happy path, bad input, auth/permission edges and restart/idempotency.
 - Always tear down, even on failure (trap/finally): `docker compose -p <name> down -v --remove-orphans`,
   then delete only the run folder you created (never glob a temp dir like `/tmp/*`). Report what was started and confirm it is removed.
 - Off the trusted host, ask before running Docker.
+- Liveness path: in the run, find the container port, try `/healthz`, else `/`; it must
+  return 2xx/3xx without auth (optionally stop only this stack's DB and confirm it still
+  does). Report path, port and status to infra for the liveness probe.
+
+## Kubernetes behaviour (HPA, restarts under load)
+Only when the spec asks for it. You can't reach the cluster and compose can't simulate it:
+write a simulation script and a step-by-step guide with an expected-results table for the
+user to run; never run anything against the cluster. Prefer k6 HTTP load on the real URL
+or a port-forward (stress-ng only if the image has it); watch with `kubectl get hpa -w`,
+`kubectl get pods -w`, `kubectl top pods`. Keep the script in the app repo's test dir
+(excluded from the image) or in your report; say which.
 
 ## Findings and fixes
 Report failures with steps, expected vs actual, and the owner: backend, frontend or

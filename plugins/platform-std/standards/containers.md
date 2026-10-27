@@ -28,8 +28,20 @@ New apps start from agentic-config `templates/app/`; app baseline in apps.md.
   (`context/kubernetes-manifests.md` in agentic-config) and start from its `template/`
   folder: default is autoscaling + HTTPS, unless the app is on its known-exceptions list.
 - It is an infra repo mirrored to GitHub with substitutions: see gitlab-ci.md.
-- Every workload: resource requests/limits, liveness/readiness probes,
-  `securityContext` (non-root, read-only root filesystem where possible).
+- Every workload: resource requests/limits and `securityContext` (non-root, read-only
+  root filesystem where possible). Jobs/CronJobs get no probes.
+- Long-running HTTP workloads: a liveness probe only, `httpGet` on a container port named
+  `http` (declare `ports: [{name: http, containerPort: <port>}]`) and a light path
+  (`/healthz`, else `/`; confirmed by QA's compose smoke run) that answers 2xx/3xx without
+  auth or DB/downstream checks. Non-HTTP: `tcpSocket` on the serving port or a cheap `exec`.
+  Relaxed timings, e.g. `initialDelaySeconds: 15, periodSeconds: 30, timeoutSeconds: 5, failureThreshold: 3`.
+  `readinessProbe` (`/readyz`) and `startupProbe` go under it commented out inline, to
+  uncomment when needed (startupProbe for slow boots). Documented app exceptions win.
+- Deployment-only changes (manifests, Helm values, image bumps): no QA plan; the reviewer
+  reviews the diff and the user deploys and runs the quick check, handed over in one block:
+  `kubectl rollout status deploy/<app> -n <ns>`, pods Running with 0 restarts after ~60s
+  (`kubectl get pods -n <ns> -l app=<app>`), the expected image
+  (`kubectl get deploy <app> -n <ns> -o jsonpath='{..image}'`), HTTP 200 on the real URL.
 - No arch `nodeSelector`/affinity; rely on multi-arch images.
 - Secrets come from Kubernetes Secrets or a secret manager, never from manifests in git.
 
@@ -40,8 +52,10 @@ CI's `lint_infra` job; the rest is local only.
   `kubeconform -summary -ignore-missing-schemas -schema-location default -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' -ignore-filename-pattern '(^|/)values\.ya?ml$|^template/' <files>`.
   New files: add `-strict` (unknown fields fail). A skipped CRD kind (no schema) needs a
   manual read against the operator's docs.
-- Best practices: `kube-linter lint <changed app dir>` (requests/limits, probes, non-root,
-  read-only root filesystem). Fix findings in what you changed; report findings in
+- Best practices: `kube-linter lint --include no-liveness-probe <changed app dir>`
+  (requests/limits, non-root, read-only root filesystem; probes are off by default, the
+  flag enforces liveness, readiness is unchecked on purpose; ignore `no-liveness-probe` on
+  Jobs/CronJobs). Fix findings in what you changed; report findings in
   untouched files, don't fix them unasked.
 - YAML: `yamllint -d relaxed <files>` (CI runs yamllint too).
 - Helm: `helm lint <chart> -f <values>`, then `helm template <release> <chart> -f <values> | kubeconform -strict -summary -`.

@@ -49,7 +49,8 @@ don't silently rewrite their work beyond trivial fixes.
 When the brief/spec is ready and the task has testable behaviour, hand `qa` the spec,
 feature list and what to check at once (not after review); it writes the test plan while
 the implementers build. After review, QA runs the plan and smoke tests; fold its results
-into the review.
+into the review. Deployment-only changes get no QA plan; for Kubernetes behaviour specs
+(HPA, restarts under load) ask QA for a simulation script and guide the user runs.
 
 ## 3. Finalise the merge request
 When review is clean:
