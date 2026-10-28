@@ -3,7 +3,7 @@
 Baseline for every app we create. New apps are Go: backend only, or backend plus a
 React + TypeScript (Vite) UI embedded in the binary. Start from agentic-config templates:
 - `templates/app/`: Go backend (`cmd/app`, `internal/server` with health, `/api/info`,
-  trusted-proxy helpers and tests), `Dockerfile`, compose files, `.env.example`,
+  tests), `Dockerfile`, `docker-compose.yml`, `.env.example`,
   `.dockerignore`, `.gitignore`, `.gitlab-ci.yml`, README with a self-hosting guide,
   `dockerdesc.md`.
 - `templates/app-web/`: overlay for backend + frontend; copy it over `app/` (replaces
@@ -17,16 +17,15 @@ keeps both variants compiling.
 
 ## Always containerized
 - Ships as a multi-arch image (see containers.md) built from the repo's `Dockerfile`.
-- `docker-compose.yml` at the root runs the app plus anything it needs (database,
-  cache) with named volumes; `docker compose up --build` must work from a fresh clone.
-- `docker-compose.traefik.yml` is an optional override that puts the app behind Traefik.
+- `docker-compose.yml` at the root runs the app plus only what it actually needs (core.md
+  "Keep it simple") with named volumes; `docker compose up --build` must work from a fresh clone.
+  Its healthcheck block stays commented out. No proxy (Traefik) override: app + proxy is a separate topic.
 
 ## Plain HTTP behind a reverse proxy
-- The app serves plain HTTP on `0.0.0.0:${PORT}` (default `8080`). It never terminates
-  TLS itself: a reverse proxy (Traefik by default) handles HTTPS and forwards HTTP.
-- Behind the proxy: honour `X-Forwarded-Proto`/`-For`/`-Host` only from trusted proxies
-  (`TRUSTED_PROXIES`, CIDRs); build absolute URLs from `BASE_URL`; mark cookies
-  `Secure` when the original request was HTTPS.
+- The app serves plain HTTP on `0.0.0.0:${PORT}` (default `8080`) and never terminates
+  TLS: HTTPS, if wanted, is a reverse proxy in front of it, set up outside the app repo.
+- It doesn't read `X-Forwarded-*` headers: absolute URLs come from `BASE_URL`, and cookies
+  are `Secure` when `BASE_URL` starts with `https://`.
 - `/healthz` (liveness, no dependencies) and `/readyz` (dependencies reachable).
   The image's `HEALTHCHECK` calls the health endpoint (Go: `app healthcheck`
   subcommand, since distroless has no curl), and CI's test build waits for it.
@@ -37,7 +36,7 @@ keeps both variants compiling.
 
 ## README: self-hosting guide
 Every app README has a **Self-hosting** section: requirements, `.env` setup, `docker
-compose pull && docker compose up -d`, the Traefik variant, the variables table, where
+compose pull && docker compose up -d`, the variables table, where
 data lives and how to back it up, upgrading (image tags `latest`/`vX.Y`/`vX.Y.Z`), and
 the health endpoints. No real hostnames, IPs or accounts: use `app.example.com`.
 

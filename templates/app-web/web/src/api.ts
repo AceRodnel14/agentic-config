@@ -1,5 +1,5 @@
 // Typed client for the Go API. Same origin in production (embedded UI), proxied in dev.
-export type Info = { base_url: string; https: boolean; client_ip: string }
+export type Info = { base_url: string }
 
 export async function getInfo(fetcher: typeof fetch = fetch): Promise<Info> {
   const res = await fetcher('/api/info')

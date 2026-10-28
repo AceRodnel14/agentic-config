@@ -19,11 +19,8 @@ func testConfig(t *testing.T, env map[string]string) Config {
 
 func TestLoadConfig(t *testing.T) {
 	cfg := testConfig(t, nil)
-	if cfg.Port != "8080" || cfg.BaseURL != "http://localhost:8080" || len(cfg.TrustedProxies) != 0 {
+	if cfg.Port != "8080" || cfg.BaseURL != "http://localhost:8080" {
 		t.Errorf("defaults: %+v", cfg)
-	}
-	if _, err := LoadConfig(func(k string) string { return map[string]string{"TRUSTED_PROXIES": "nope"}[k] }); err == nil {
-		t.Error("bad TRUSTED_PROXIES accepted")
 	}
 }
 
@@ -38,33 +35,23 @@ func TestHealth(t *testing.T) {
 	}
 }
 
-func TestForwardedHeaders(t *testing.T) {
-	h := New(testConfig(t, map[string]string{"TRUSTED_PROXIES": "10.0.0.0/8"}), nil)
-	tests := []struct {
-		name, remote string
-		wantHTTPS    bool
-		wantIP       string
+func TestInfo(t *testing.T) {
+	for name, tt := range map[string]struct {
+		env  map[string]string
+		want string
 	}{
-		{"trusted proxy", "10.0.0.5:4000", true, "203.0.113.7"},
-		{"untrusted caller", "198.51.100.9:4000", false, "198.51.100.9"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/api/info", nil)
-			req.RemoteAddr = tt.remote
-			req.Header.Set("X-Forwarded-For", "203.0.113.7, 10.0.0.6")
-			req.Header.Set("X-Forwarded-Proto", "https")
+		"default": {nil, "http://localhost:8080"},
+		"custom":  {map[string]string{"BASE_URL": "https://app.example.com"}, "https://app.example.com"},
+	} {
+		t.Run(name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			h.ServeHTTP(rec, req)
-			var got struct {
-				HTTPS    bool   `json:"https"`
-				ClientIP string `json:"client_ip"`
-			}
+			New(testConfig(t, tt.env), nil).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/info", nil))
+			var got map[string]string
 			if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
 				t.Fatal(err)
 			}
-			if got.HTTPS != tt.wantHTTPS || got.ClientIP != tt.wantIP {
-				t.Errorf("got %+v", got)
+			if len(got) != 1 || got["base_url"] != tt.want {
+				t.Errorf("got %v", got)
 			}
 		})
 	}

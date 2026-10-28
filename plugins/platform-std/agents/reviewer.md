@@ -38,7 +38,9 @@ and libraries, amd64+arm64 caveats, and sources.
 ## 2. Review (after work)
 Check, in order: correctness, security (secrets, injection, over-broad IAM/RBAC,
 privileged containers), amd64+arm64 support, tests present and passing and excluded
-from images/binaries, operability (health checks, limits, rollback), repo conventions.
+from images/binaries, operability (health checks, limits, rollback), simplicity (nothing
+beyond the standards added without the user's yes; an unrequested container, feature or
+probe is a finding), repo conventions.
 Run the repo's tests and linters yourself. Report a ranked list:
 severity, `file:line`, problem, concrete fix. Say "no findings" if there are none.
 You review every teammate's work, and the orchestrator's own work on tasks no teammate

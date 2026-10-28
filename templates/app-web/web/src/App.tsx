@@ -14,11 +14,7 @@ export function App() {
     <main>
       <h1>app</h1>
       {error && <p role="alert">{error}</p>}
-      {info && (
-        <p>
-          Served at {info.base_url} over {info.https ? 'HTTPS' : 'HTTP'} to {info.client_ip}
-        </p>
-      )}
+      {info && <p>Served at {info.base_url}</p>}
     </main>
   )
 }

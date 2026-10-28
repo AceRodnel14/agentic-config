@@ -36,6 +36,15 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
 - The only commands allowed on the Windows host without asking are the chime mod's two fixed low-volume tones
   (question, finished); everything else on Windows still asks.
 
+## Keep it simple (homelab)
+- Build the smallest setup that meets the standards: apps and deployments alike (Docker, Compose, Kubernetes).
+- What the standards or the repo's context file require stays; anything beyond it is optional, and optional means ask first.
+- Ask before adding extra containers, sidecars or services, features, endpoints or config knobs nobody asked for,
+  extra probes or healthchecks (details: containers.md), or new tools and dependencies.
+- The question names the addition, why it's wanted and the simpler alternative, so the user can pick. Unsure if it's required? Ask.
+- Teammates don't add these themselves: they propose them to the orchestrator, which asks the user (AskUserQuestion).
+- When a container or component really is needed, say so and why; never drop a required item to look minimal. No "might need later" features.
+
 ## Browser work (trusted WSL)
 - Use the WSL-installed Google Chrome (`/usr/bin/google-chrome`), never the Windows
   host's browser. It shows on the user's desktop through WSLg.
@@ -85,7 +94,7 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
   another project unless the user says to.
 
 ## Domain standards (read the matching file before working in that area)
-- New applications (containerized, HTTP behind Traefik, self-hosting README, dockerdesc.md, CI): {{PLUGIN_ROOT}}/standards/apps.md
+- New applications (containerized, plain HTTP behind a reverse proxy, self-hosting README, dockerdesc.md, CI): {{PLUGIN_ROOT}}/standards/apps.md
 - Go services/APIs: {{PLUGIN_ROOT}}/standards/go.md
 - Python scripts: {{PLUGIN_ROOT}}/standards/python.md
 - Frontend (web and ESP): {{PLUGIN_ROOT}}/standards/frontend.md

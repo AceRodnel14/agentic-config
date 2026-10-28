@@ -16,15 +16,14 @@ services:
 volumes:
   app-data:
 ```
-`docker compose up -d`, then open `http://<host>:8080`. HTTPS goes through a reverse
-proxy such as Traefik (see the GitHub README).
+`docker compose up -d`, then open `http://<host>:8080`. For HTTPS, put a reverse
+proxy in front and set `BASE_URL` to the public URL.
 
 ## Configuration
 | Variable | Default | Description |
 | :- | :- | :- |
 | `PORT` | `8080` | HTTP port inside the container |
 | `BASE_URL` | `http://localhost:8080` | Public URL as users see it |
-| `TRUSTED_PROXIES` | `172.16.0.0/12` | Proxies whose `X-Forwarded-*` headers are trusted |
 | `LOG_LEVEL` | `info` | Log level |
 
 Data lives in `/data`. Health: `/healthz` (liveness), `/readyz` (readiness).

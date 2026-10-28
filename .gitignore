@@ -1,4 +1,14 @@
+.*
+!.gitignore
+!.gitlab-ci.yml
+
 __pycache__/
 .pytest_cache/
 .ruff_cache/
 node_modules/
+
+ssl
+secrets
+scripts/*.yml
+scripts/*.js
+scripts/*.json

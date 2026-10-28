@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.5 - 2026-10-28
+- `core.md`: new "Keep it simple (homelab)" rule. Build the smallest setup that meets the standards. Anything beyond them (extra containers or services, features, endpoints, probes, healthchecks, tools) is optional and gets asked first, with the reason and the simpler alternative. Teammates bring extras to the orchestrator, which asks the user. The orchestrator checks plans against the rule, and the reviewer flags unrequested extras.
+- `apps.md` + `templates/app`: the Traefik compose override and `TRUSTED_PROXIES` / `X-Forwarded-*` handling are removed. The app serves plain HTTP. HTTPS, if wanted, is a proxy set up outside the app repo. `BASE_URL` drives absolute URLs and `Secure` cookies. `/api/info` (and the web UI) now return only `{base_url}`. Apps already built from the template keep their files and nothing breaks.
+- `containers.md` + `templates/app/docker-compose.yml`: compose runs the app plus only what it needs. Its healthcheck block is commented out (the image's `HEALTHCHECK` still runs, and CI waits on it). One simple image healthcheck, no more. `/healthz` + `/readyz` and the Kubernetes liveness-only probe are unchanged.
+- New `docs/internal-tls.md`: a runbook for renewing the internal domain's self-signed wildcard cert. It covers the `.cnf`, regeneration and checks, replacing the `homelab-tls` secret in each namespace, hosts outside Kubernetes, re-trusting the cert on clients, and the stored copy. Placeholders only (`<domain>`).
+
 ## 0.3.4 - 2026-10-27
 - `context-checkpoint` skill: context is shipped as an `ai/context-<repo>` MR to agentic-config. The orchestrator drafts it after the user agrees (at the threshold, after understanding a repo, after a change). The reviewer ships it from a git worktree on `origin/main` and leaves the user's checkout alone. Context MRs need no CHANGELOG entry or version bump.
 - Repos no longer get a `CLAUDE.md`: project context lives in `context/<repo>.md`. An existing `CLAUDE.md` is migrated (after asking) the next time the repo is worked on. `templates/CLAUDE.md` is removed.
@@ -81,7 +87,7 @@
 ## 0.1.3 - 2026-10-25
 - AI-assisted work in every repo: branches start with `ai/`, MR titles start with `AI-ed: `, MR descriptions say the change is AI-assisted; the guard denies pushing non-`ai/` branches and MRs (push options or `glab mr create`) without an `AI-ed: ` title.
 - Release skill and repo workflow use `ai/<version>` instead of `wip/<version>`.
-- New `standards/gitlab-ci.md`: shared `gitlab-actions` templates, run rules, GitHub mirrors, the `.substitute` scrubbing pattern for infra repos and the `.homelab` internal domain; infra agent and reviewer use it.
+- New `standards/gitlab-ci.md`: shared `gitlab-actions` templates, run rules, GitHub mirrors, the `.substitute` scrubbing pattern for infra repos and the `.xyz.abc` internal domain; infra agent and reviewer use it.
 - `.substitute` is the user's alone: Claude never reads, saves or sets its values (guard denies the file), only tells the user what needs a mapping; `gitlab-ci.md` has a guide for writing one based on how `.substitute.sh` parses it.
 - Kubernetes standard points to the manifests repo's templates (default autoscaling + HTTPS) and its known exceptions.
 - Project context for `gitlab-actions` and `kubernetes-manifests`.

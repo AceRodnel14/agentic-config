@@ -101,7 +101,7 @@ value needs a mapping, and leave the file to them, or put the file under a path
 - Passwords, tokens, keys: prefer a Secret under a GitLab-only path (`secrets/`, listed in
   `gitignore`) referenced with `secretKeyRef`/`secretRef`. If the repo's pattern for that
   app is an inline value, keep it, and tell the user which kind of value needs a mapping.
-- Internal hosts use `<app>.homelab` (already mapped). New IPs, usernames, emails or
+- Internal hosts use `<app>.xyz.abc` (already mapped). New IPs, usernames, emails or
   external hostnames: name the kind for the user, never the value.
 - Never put real values in reports, MR descriptions, commit messages or chat.
 
@@ -112,7 +112,7 @@ S=<scratch>/mirror-preview; mkdir "$S"
 git -C <repo> archive HEAD | tar -x -C "$S"   # or rsync -a --exclude=.git <repo>/ "$S"/ for uncommitted work
 cd "$S" && git init -q && mv -f gitignore .gitignore && ./.substitute.sh >/dev/null 2>&1
 git add -A && git ls-files | wc -l
-git grep -l -I -E '\.homelab\b'               # plus each new value the change added
+git grep -l -I -E '\.xyz.abc\b'               # plus each new value the change added
 ```
 - Report file names and counts only, never matching lines. Any hit = a missing mapping
   or a file that belongs under an ignored path: tell the user.
@@ -138,5 +138,5 @@ Based on how `.substitute.sh` parses it:
   (private) GitLab job log.
 
 ## Internal domain
-Internal services use the `.homelab` suffix (resolvable only by the user's own DNS),
-e.g. `<app>.homelab`. Use it for hosts and ingress rules; it is replaced on mirrors.
+Internal services use the `.xyz.abc` suffix (resolvable only by the user's own DNS),
+e.g. `<app>.xyz.abc`. Use it for hosts and ingress rules; it is replaced on mirrors.

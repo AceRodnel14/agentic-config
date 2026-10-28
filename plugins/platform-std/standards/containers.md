@@ -9,11 +9,13 @@ New apps start from agentic-config `templates/app/`; app baseline in apps.md.
 - `.dockerignore` excludes `.git`, tests, docs, local env files and build caches.
 - Builds are multi-arch (`linux/amd64,linux/arm64`). Images are pushed to Docker Hub
   by the existing GitLab CI pipeline, not from this machine.
-- `HEALTHCHECK` or an HTTP health endpoint the orchestrator can probe.
+- One simple `HEALTHCHECK` (or an HTTP health endpoint the orchestrator can probe), no more.
 
 ## Local development and testing
-- Each app repo has a `docker-compose.yml` for a quick build and run, including any
-  dev database. `.env.example` documents variables; real `.env` files are git-ignored.
+- Each app repo has a `docker-compose.yml` for a quick build and run: the app plus only
+  what it actually needs (e.g. its database); any extra service follows core.md "Keep it simple".
+  Healthchecks in compose stay commented out (the image's `HEALTHCHECK` still runs).
+  `.env.example` documents variables; real `.env` files are git-ignored.
 - Test image builds locally with `docker build` / `docker buildx build`.
 - Isolate every test stack: a unique project name (`docker compose -p <repo>-test ...`),
   its own network and named volumes, and no fixed host ports unless needed

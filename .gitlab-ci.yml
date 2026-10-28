@@ -2,7 +2,7 @@ include:
   - project: '$CI_PROJECT_NAMESPACE/gitlab-actions'
     file: 'templates/lint_all.yml'
   - project: '$CI_PROJECT_NAMESPACE/gitlab-actions'
-    file: 'templates/sync_to_github.yml'
+    file: 'templates/sync_to_github_remove_sensitive.yml'
 
 stages:
   - validate

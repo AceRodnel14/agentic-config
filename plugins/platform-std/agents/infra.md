@@ -13,7 +13,7 @@ holding real infrastructure config, read ${CLAUDE_PLUGIN_ROOT}/standards/gitlab-
 - CI comes from the shared `gitlab-actions` templates; extend those rather than writing
   one-off pipelines.
 - Infra repos (e.g. kubernetes-manifests) hold real passwords, usernames, IPs and
-  `.homelab` hosts; GitLab is private, the GitHub backup gets a copy scrubbed by
+  `.xyz.abc` hosts; GitLab is private, the GitHub backup gets a copy scrubbed by
   `.substitute.sh`. Follow gitlab-ci.md "Infra repos": never read or set `.substitute`
   (only the user writes it), handle new sensitive values as "Sensitive values in a
   change" says, and run the "Mirror preview" before hand-off; report its counts and

@@ -6,8 +6,8 @@ TODO: one paragraph on what the app does.
 
 ### Requirements
 - Docker with the Compose plugin, on `linux/amd64` or `linux/arm64`.
-- Optional: a reverse proxy for HTTPS (Traefik example below). The app itself only
-  serves plain HTTP on port `8080`.
+- Optional: a reverse proxy in front for HTTPS. The app itself only serves plain HTTP
+  on port `8080`; set `BASE_URL` to the public URL.
 
 ### Quick start
 ```bash
@@ -19,25 +19,11 @@ docker compose up -d
 ```
 Open `http://<host>:8080`. Check health with `curl -f http://<host>:8080/healthz`.
 
-### Behind Traefik (HTTPS)
-Traefik terminates TLS and forwards plain HTTP to the app. With Traefik already running
-on a shared Docker network (default `proxy`) and a certificate resolver configured:
-1. Download `docker-compose.traefik.yml` next to `docker-compose.yml`.
-2. In `.env` set `APP_HOST=app.example.com`, `BASE_URL=https://app.example.com`,
-   `APP_BIND=127.0.0.1`, and if needed `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT`,
-   `TRAEFIK_CERTRESOLVER`.
-3. `docker compose -f docker-compose.yml -f docker-compose.traefik.yml up -d`
-
-Any other proxy works too: forward to `http://<host>:8080` and pass the
-`X-Forwarded-Proto`, `X-Forwarded-For` and `X-Forwarded-Host` headers; add the proxy's
-address to `TRUSTED_PROXIES`.
-
 ### Configuration
 | Variable | Default | Description |
 | :- | :- | :- |
 | `PORT` | `8080` | HTTP listen port inside the container |
 | `BASE_URL` | `http://localhost:8080` | Public URL users see (through the proxy) |
-| `TRUSTED_PROXIES` | `172.16.0.0/12` | CIDRs whose `X-Forwarded-*` headers are trusted |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `IMAGE` | `<dockerhub-user>/<repo-name>:latest` | Image (and tag) Compose runs |
 | `APP_BIND` / `APP_PORT` | `0.0.0.0` / `8080` | Host address and port to publish on |

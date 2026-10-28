@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { getInfo } from './api'
 
 test('getInfo returns the API answer', async () => {
-  const body = { base_url: 'http://localhost:8080', https: false, client_ip: '127.0.0.1' }
+  const body = { base_url: 'http://localhost:8080' }
   const fetcher = (async () => Response.json(body)) as typeof fetch
   await expect(getInfo(fetcher)).resolves.toEqual(body)
 })

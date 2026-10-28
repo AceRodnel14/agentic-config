@@ -17,7 +17,7 @@ scrubbed via `.substitute` (see `standards/gitlab-ci.md`, "Infra repos").
 - Helm-installed, repo holds values/ingress only: `headlamp`, `prometheus`,
   `komodor.helm-dashboard` (commands in their READMEs).
 - `secrets/`, `ssl/`, `scripts/*.{yml,js,json}`: GitLab only, ignored on the mirror.
-- Namespace `default` unless noted. Hosts are `<app>.homelab`.
+- Namespace `default` unless noted. Hosts are `<app>.xyz.abc`.
 
 ## Templates (`template/`)
 `template/{autoscaling/}{http,https}/` with placeholders `CHANGEME` (app name) and
@@ -53,7 +53,7 @@ Default for new apps: **autoscaling + https**. Known exceptions:
   scrubbed: `prometheus/extra-configs.yml`, `apache-guacamole/00_secrets.yml`,
   `hoppscotch/secrets.yml` (candidate to move under `secrets/`; ask first).
 - Mirror preview: 178 files reach GitHub, dotfiles only `.gitignore` + `.gitlab-ci.yml`,
-  nothing from `secrets/`/`ssl/`, no `.homelab` host left; `homelab-tls` secret names remain.
+  nothing from `secrets/`/`ssl/`, no `.xyz.abc` host left; `homelab-tls` secret names remain.
 - Validation: kubeconform (CI flags) 260/261 valid, 1 skipped; kube-linter flags missing
   requests/limits in older apps (e.g. `adminer`); fix only when touching them.
 

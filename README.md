@@ -18,8 +18,9 @@ plugins/burn-meter/               mod: plan usage (5h, 1w) in the band above the
 plugins/chime/                    mod: tones on the Windows host (WSL) when Claude asks or finishes (/chime)
 context/<repo-name>.md            flattened context, one file per consuming repo
 research/<topic>.md               rnd's research notes, one per topic (generic, cross-repo)
+docs/<topic>.md                   runbooks for the user's homelab (placeholders only)
 templates/                        consuming-repo settings, app starters, WSL user settings
-templates/app/                    new Go app (backend): code, Dockerfile, compose (+Traefik), CI, self-hosting README
+templates/app/                    new Go app (backend): code, Dockerfile, compose, CI, self-hosting README
 templates/app-web/                overlay for Go + React/Vite UI embedded in the binary
 .claude/skills/release/           this repo's ai/<version> + MR workflow
 ```

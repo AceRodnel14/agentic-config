@@ -20,12 +20,8 @@ func New(cfg Config, static fs.FS) http.Handler {
 		// Check dependencies (database, ...) here and answer 503 while one is down.
 		_, _ = w.Write([]byte("ok"))
 	})
-	mux.HandleFunc("GET /api/info", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, map[string]any{
-			"base_url":  cfg.BaseURL,
-			"https":     IsHTTPS(r, cfg.TrustedProxies),
-			"client_ip": ClientIP(r, cfg.TrustedProxies).String(),
-		})
+	mux.HandleFunc("GET /api/info", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, map[string]string{"base_url": cfg.BaseURL})
 	})
 	if static != nil {
 		mux.Handle("/", spa(static))

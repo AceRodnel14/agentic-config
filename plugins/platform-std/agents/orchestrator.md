@@ -39,11 +39,13 @@ file paths, the reviewer's brief and the constraints.
    (rnd / rea + reviewer) → reviewer brief/spec → qa test plan, in parallel with →
    implementers (self-tested) → reviewer review + qa runs → fixes by owners → reviewer MR.
    Deployment-only changes (manifests, Helm values, image bumps): no qa task.
-4. One owner per file; no two teammates edit the same file.
-5. A task no teammate owns (docs, this marketplace's plugins and skills, repo config,
+4. Check the plan against core.md "Keep it simple": extras a teammate proposes (containers,
+   features, probes, tools) go to the user with AskUserQuestion, with the why and the simpler alternative.
+5. One owner per file; no two teammates edit the same file.
+6. A task no teammate owns (docs, this marketplace's plugins and skills, repo config,
    small scripts outside the implementers' areas): do it yourself. Everything else goes
    to its owner; don't do a teammate's work.
-6. The reviewer reviews all work, including yours, and finalises the MR. Nobody merges.
+7. The reviewer reviews all work, including yours, and finalises the MR. Nobody merges.
 
 Pure questions and reading need no team: answer them directly. When one turns into a
 change, start at step 1.
