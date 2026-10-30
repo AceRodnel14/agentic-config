@@ -34,6 +34,20 @@ See what changed, and what a deletion could break.
   - A target that starts with a variable or substitution (`rm -rf $DIR`, `"$(pwd)/../x"`) is
     denied: it cannot be shown to stay inside the working directory. Write the path out.
   A deny from settings or another hook stays a deny, and an error in the guard asks; it never allows.
+- **Session delete trust**: approving one delete of resolved paths inside the working
+  directory lets later such deletes run without a prompt, in this session and working
+  directory only. Your messages (and the approval) renew it; the agent's own calls do not.
+  Once your last message is over 30 minutes old it lapses: the next delete asks, and
+  approving it grants it again. It never covers the working directory itself, globs,
+  variables, `xargs rm`, an unknown `cd`, temp paths this session did not create, or guard
+  errors, which still ask; denies stay denies. It also only lifts the prompt off a command
+  that does nothing but delete (`rm`/`rmdir`/`unlink`/`git rm`/`cd`, no `&&` with other
+  commands, redirection, substitution or `sudo`), never off an ask a settings rule or another
+  hook raised, nor off a delete without its `description` (the why). It covers teammates and subagents too: their note tells them to list the
+  delete in their report, which the orchestrator relays. Each delete under it tells the
+  agent to say so in its reply. Messages from the desktop app and
+  scripted `claude -p` turns count as yours; notifications and teammates do not. An approval
+  answered by a PermissionRequest hook or host callback you configured grants it too.
 
 References are a text search (`git grep`), so they are hints: they can miss dynamic
 imports and list files that only mention the name.

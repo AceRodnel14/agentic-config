@@ -21,6 +21,10 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
   Every later push to the branch re-sends the updated title and description.
 - Never commit secrets, tokens, private hostnames or real account IDs.
 - Every Bash command that deletes files has a `description` saying why (change-scope shows it in the delete prompt).
+  Before any delete, say in the reply which files you are about to delete and why, so the user can trace it.
+  Delete only files the current task created or works on; never unrelated files.
+  When a delete runs under change-scope's session trust (no prompt), say in the reply what was deleted and that the
+  30-minute session trust allowed it; a teammate lists it in its report and the orchestrator relays it to the user.
 - In temp dirs (`/tmp`, `$TMPDIR`, scratchpad) delete only what this session created, never glob a
   temp dir (no `rm -rf /tmp/*`); inside the working directory change-scope asks; outside it, denied.
 
@@ -45,11 +49,21 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
 - Teammates don't add these themselves: they propose them to the orchestrator, which asks the user (AskUserQuestion).
 - When a container or component really is needed, say so and why; never drop a required item to look minimal. No "might need later" features.
 
+## Task scope
+- The user's words set the scope (repo, folder(s), app); only the user widens it. The orchestrator
+  puts it in every spawn prompt and message, plus "everything else is out of scope".
+- Read, list and search only inside it, starting in the scoped folder (e.g. `<app>/`), not the repo root when a folder is scoped.
+  Outside it, open only a specific file the task depends on (e.g. a root kustomization or CI file) and say which.
+- Don't explore or report other apps, deployments or folders. If one really matters to the task,
+  send one line to the orchestrator, which asks the user in one line.
+
 ## Browser work (trusted WSL)
-- Use the WSL-installed Google Chrome (`/usr/bin/google-chrome`), never the Windows
-  host's browser. It shows on the user's desktop through WSLg.
-- Always run it visibly so the user can watch; never headless unless the user asks.
-- Prefer Claude in Chrome. If it can't connect (the docs list WSL as unsupported), drive
+- Applies to everyone (orchestrator and every teammate). Use the WSL-installed Google Chrome
+  (`/usr/bin/google-chrome`), never the Windows host's browser; on the trusted WSL open it without asking.
+- When the user asks to open Chrome in WSL (or to watch), open it visibly through WSLg so they can
+  watch or switch to that window, never headless. Otherwise headless is fine, except for logins, MFA or CAPTCHAs (below),
+  which need the visible window.
+- Visible Chrome: prefer Claude in Chrome. If it can't connect (the docs list WSL as unsupported), drive
   the same Chrome visibly with Playwright, keeping logins in a dedicated profile:
   `uv run --with playwright python` + `launch_persistent_context("~/.cache/claude-chrome",
   executable_path="/usr/bin/google-chrome", headless=False)`.
@@ -82,7 +96,7 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
   They never hold passwords, usernames, secrets, tokens, IPs, account IDs or the user's
   own domains and hostnames (public or private); use placeholders by kind (`<user>`,
   `<domain>`, `<password>`). Vendor and public service names (`gitlab.com`) are fine.
-- Repos get no `CLAUDE.md` (don't run `/init`); agentic-config itself keeps its own. An existing one moves into the context
+- Repos get no `CLAUDE.md` (don't run `/init`); agentic-config included. An existing one moves into the context
   file the next time we work in that repo, after asking the user (context-checkpoint skill).
 - Ask the user before saving project notes (findings, decisions, context checkpoints),
   e.g. after understanding a repo or finishing a change.
@@ -125,9 +139,10 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
   idle on standby and is messaged for later work in its area, never re-spawned.
 - Progress: always keep a short summary of what is happening now; when a step finishes,
   say whether the whole task is done or what happens next (main session, teammates and subagents).
-- Commands for the user to run in sequence go in ONE fenced `bash` block, one per line, so a
-  single copy gets them all (overrides any one-command-per-block default). Separate blocks
-  only for alternatives or commands run at different times.
+- Commands for the user to run in sequence go in ONE fenced `bash` block, one per line, no `&&`,
+  so a single copy gets them all (overrides any one-command-per-block default). Separate blocks
+  only for alternatives, commands run at different times, or one that waits for input (a login,
+  a prompt, an editor) or whose output the user must read first.
 - Flow: orchestrator → reviewer brief/spec (rnd first when the topic is new) → QA writes the test plan from it, in parallel with → implementers build +
   self-test → reviewer review + QA runs the plan and smoke-tests → fixes by owners → MR.
   Deployment-only changes: reviewer brief → infra → reviewer reviews the diff → MR; the user deploys + quick-checks.

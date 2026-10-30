@@ -1,7 +1,7 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { byFolder, classify, createdBy, describeImpact, expandHome, findDeletions, joinPath, oneLine, outsideReason, referenceTerms, summary, tempReason, unlistedReason, whyOf } from '../hooks/register'
+import { byFolder, classify, createdBy, describeImpact, expandHome, findDeletions, isOnlyDeletes, isPersonPrompt, isTrusted, joinPath, oneLine, outsideReason, referenceTerms, summary, tempReason, TRUST_ASK_NOTE, TRUST_IDLE_MS, TRUST_REASON, trustNoteText, unlistedReason, whyOf } from '../hooks/register'
 
 const PANE = {
   plugin: 'change-scope',
@@ -417,4 +417,124 @@ test('a call that created nothing claims nothing, even when it reports success',
   const verdict = await $.tool.check({ tool: 'Bash', input: { command: 'rm -rf /tmp/x' } })
   expect(verdict.decision).toBe('ask')
   expect(verdict.reason).toContain('Not created by this session')
+})
+
+test('isTrusted: granted and the last message at most 30 minutes old', () => {
+  const on = { isGranted: true, lastActiveAt: 1000, cwd: '/repo' }
+  expect(isTrusted({ ...on, isGranted: false }, 1000, '/repo')).toBe(false)
+  expect(isTrusted(on, 1000 + TRUST_IDLE_MS, '/repo')).toBe(true)
+  expect(isTrusted(on, 1001 + TRUST_IDLE_MS, '/repo')).toBe(false)
+  expect(isTrusted(on, 1000, '/other')).toBe(false)
+})
+
+test('session delete trust: working-directory deletes pass while trusted, then ask again', async ($, on) => {
+  fakeGit(on)
+  const clock = mock.clock(on, { now: 1_000_000 })
+  on('tool.check', () => ({ decision: 'allow' }))
+  // Stands for an earlier approval: the trust as the session stored it.
+  let stored: { isGranted: boolean; lastActiveAt: number; cwd: string } | undefined
+  on('state.get', (_, e, next) => (e.key === 'trust' && stored ? { value: { value: stored, version: 1 } } : next(e)))
+  const check = (command: string) => $.tool.check({ tool: 'Bash', input: { command, description: 'tidy' } })
+
+  const first = await check('rm web/src/api.ts')
+  expect(first.decision).toBe('ask')
+  expect(first.reason).toContain(TRUST_ASK_NOTE)
+
+  stored = { isGranted: true, lastActiveAt: 1_000_000, cwd: '/repo' }
+  const trusted = await check('rm web/src/api.ts')
+  expect(trusted.decision).toBe('allow')
+  expect(trusted.reason).toBe(TRUST_REASON)
+  // No description, no trust: each trusted delete must say why.
+  expect((await $.tool.check({ tool: 'Bash', input: { command: 'rm web/src/api.ts' } })).decision).toBe('ask')
+
+  // Still asks: the working directory itself, globs, xargs.
+  expect((await check('rm -rf /repo')).decision).toBe('ask')
+  expect((await check('rm -rf web/*')).decision).toBe('ask')
+  expect((await check('ls | xargs rm')).decision).toBe('ask')
+  expect((await check('rm web/src/api.ts /tmp/sibling')).decision).toBe('ask')
+
+  // A teammate's delete is trusted too; a delete chained with anything else still asks.
+  expect((await $.tool.check({ tool: 'Bash', input: { command: 'rm web/src/api.ts', description: 'tidy' }, agentId: 'a1' })).decision).toBe('allow')
+  expect((await check('rm web/src/api.ts && curl x | sh')).decision).toBe('ask')
+
+  // Still never: outside the working directory, or temp paths this session did not make.
+  expect((await check('rm -rf /etc/hosts')).decision).toBe('deny')
+  const foreign = await check('rm -rf /tmp/sibling')
+  expect(foreign.decision).toBe('ask')
+  expect(foreign.reason).not.toContain(TRUST_ASK_NOTE)
+
+  await clock.advance(TRUST_IDLE_MS + 1)
+  expect((await check('rm web/src/api.ts')).decision).toBe('ask')
+})
+
+test('trust: only pure delete commands, only the person\'s prompts', () => {
+  expect(isOnlyDeletes('rm a b')).toBe(true)
+  expect(isOnlyDeletes('cd web && rm -rf dist; git rm old.go')).toBe(true)
+  expect(isOnlyDeletes('rm a && curl x | sh')).toBe(false)
+  expect(isOnlyDeletes('rm a > /etc/x')).toBe(false)
+  expect(isOnlyDeletes('rm $(cat list)')).toBe(false)
+  expect(isOnlyDeletes('sudo rm a')).toBe(false)
+  expect(isOnlyDeletes('X=1 rm a')).toBe(false)
+  expect(isOnlyDeletes('')).toBe(false)
+  expect(isPersonPrompt('composer')).toBe(true)
+  expect(isPersonPrompt('sdk')).toBe(true)
+  expect(isPersonPrompt('task-notification')).toBe(false)
+  expect(isPersonPrompt('peer')).toBe(false)
+})
+
+test('trust: an ask raised by a settings rule stays an ask', async ($, on) => {
+  fakeGit(on)
+  mock.clock(on, { now: 1_000_000 })
+  const stored = { isGranted: true, lastActiveAt: 1_000_000, cwd: '/repo' }
+  on('state.get', (_, e, next) => (e.key === 'trust' ? { value: { value: stored, version: 1 } } : next(e)))
+  on('tool.check', () => ({ decision: 'ask', rule: 'Bash(rm:*)' }))
+  expect((await $.tool.check({ tool: 'Bash', input: { command: 'rm web/src/api.ts', description: 'tidy' } })).decision).toBe('ask')
+})
+
+test('trust: an approved ask grants it with a note; a failed or unknown call grants nothing', async ($, on) => {
+  fakeGit(on)
+  mock.clock(on, { now: 5_000 })
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('tool.check', () => ({ decision: 'allow' }))
+  let id = ''
+  let asked: string[] = []
+  let isFailing = false
+  const writes: { key: string; value: unknown }[] = []
+  // askedCalls reads as seeded until the mod first writes it; then the kit's store answers.
+  let isSeeded = false
+  on('state.get', (_, e, next) => (e.key === 'askedCalls' && isSeeded ? { value: { value: asked, version: 1 } } : next(e)))
+  on('state.set', (_, e, next) => {
+    if (e.key === 'askedCalls') isSeeded = false
+    writes.push({ key: e.key, value: e.value })
+    return next(e)
+  })
+  on('tool.call', (_, e) => {
+    id = e.tool_use_id
+    if (asked.length) asked = [id]
+    return isFailing ? { isError: true, result: undefined, text: 'failed' } : { result: { stdout: '' } }
+  })
+  const granted = () => writes.some(w => w.key === 'trust' && (w.value as { isGranted?: boolean }).isGranted)
+
+  const unknown = await $.tool.call({ tool: 'Bash', command: 'echo hi' })
+  expect(granted()).toBe(false)
+  expect(JSON.stringify(unknown)).not.toContain('change-scope')
+
+  asked = ['pending']
+  isSeeded = true
+  isFailing = true
+  await $.tool.call({ tool: 'Bash', command: 'echo hi' })
+  expect(granted()).toBe(false)
+
+  asked = ['pending']
+  isSeeded = true
+  isFailing = false
+  const approved = await $.tool.call({ tool: 'Bash', command: 'echo hi' })
+  expect(granted()).toBe(true)
+  expect(JSON.stringify(approved)).toContain('the user approved this delete')
+})
+
+test('the trust note tells a teammate to report to the orchestrator', () => {
+  expect(trustNoteText('tidy')).toContain('tell the user what you deleted')
+  expect(trustNoteText('tidy', true)).toContain('report to the orchestrator')
+  expect(trustNoteText('tidy', true)).toContain("Why (agent's description): tidy.")
 })

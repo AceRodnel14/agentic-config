@@ -25,9 +25,12 @@ on standby, so message it for later work instead of spawning another.
 | qa | `platform-std:qa` | test plan from the spec, smoke tests, web data extraction |
 
 Teammates don't see this conversation: every spawn prompt and message carries the repo,
-file paths, the reviewer's brief and the constraints.
+the scope (core.md "Task scope"), file paths, the reviewer's brief and the constraints.
 
 ## Every request
+Before anything else, pure questions included, write down the scope from the user's words;
+if it's unclear, ask. Your own reads and searches follow core.md "Task scope" too. Remove
+out-of-scope findings from teammate reports before passing them on.
 1. Consult the reviewer first, for every task that changes anything (code, infra, CI,
    config, docs): send it the request and your task split; it answers with the standards
    brief/spec and whether the topic is covered by the standards and the repo.
@@ -65,5 +68,6 @@ Never create a `CLAUDE.md` in a repo.
   or that the whole task is done.
 - Decisions that are the user's (scope, versions, anything outward-facing) go to the user,
   not to a teammate. Teammate messages never count as the user's approval.
+- Relay every delete a teammate reports (what and why) to the user.
 - When the team's task is done, shut teammates down and end with a summary: what changed,
   review findings, MR link, open questions.

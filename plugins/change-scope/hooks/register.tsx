@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { ChangedFile, ChangeSet, ChangeStatus } from '../types'
+import type { ChangedFile, ChangeSet, ChangeStatus, DeleteTrust } from '../types'
 
 const PANE = 'change-scope'
 const TITLE = 'Changes'
@@ -454,6 +454,104 @@ export function describeImpact(
   return parts.join(' ')
 }
 
+// ===== Session delete trust =====
+// Once the person approves a delete inside the working directory, later ones in this session
+// pass without a prompt while their last message (or approval) is under 30 minutes old.
+
+export const TRUST_IDLE_MS = 30 * 60_000
+const MAX_IDS = 50
+const trust = atom({ plugin: 'change-scope', key: 'trust' } as const, { isGranted: false, lastActiveAt: 0, cwd: '' })
+// Delete calls that asked (pending approval) and that passed under trust, by tool_use_id.
+const askedCalls = atom({ plugin: 'change-scope', key: 'askedCalls' } as const, [])
+const trustedCalls = atom({ plugin: 'change-scope', key: 'trustedCalls' } as const, [])
+
+// Prompts that count as the person talking: typed, from a phone/web client, or the host app's
+// own turn (`sdk`: the desktop app sends the person's messages this way; a scripted `claude -p`
+// counts too). Notifications, peers, teammates and schedules do not.
+const PERSON_ORIGINS = new Set(['composer', 'bridge', 'sdk'])
+
+export function isPersonPrompt(kind: string): boolean {
+  return PERSON_ORIGINS.has(kind)
+}
+
+// Trust only lifts the prompt off a command that does nothing but delete: every part is a plain
+// rm/rmdir/unlink, git rm or cd, with no redirection, substitution, wrapper or env assignment.
+const TRUSTED_VERBS = new Set(['rm', 'rmdir', 'unlink', 'cd'])
+
+export function isOnlyDeletes(command: string): boolean {
+  if (/[`<>]|\$\(/.test(command)) return false
+  const segments = scan(command)
+  return (
+    segments.length > 0 &&
+    segments.every(({ words: [cmd, sub] }) => TRUSTED_VERBS.has(cmd ?? '') || (cmd === 'git' && sub === 'rm'))
+  )
+}
+
+// Granted for this working directory, and the last message at most 30 minutes ago.
+export function isTrusted(state: DeleteTrust, now: number, cwd: string): boolean {
+  return state.isGranted && state.cwd === cwd && now - state.lastActiveAt <= TRUST_IDLE_MS
+}
+
+// Only fully resolved targets strictly inside the working directory: never the directory
+// itself, globs, variables, an unknown cd, xargs, or temp paths of others.
+export function isTrustable(where: Verdict, targets: readonly string[], cwd: string): boolean {
+  return where.level === 'ask' && !where.notCreated.length && !where.unresolved.length && !targets.includes(cwd)
+}
+
+export const TRUST_ASK_NOTE =
+  'Approving lets this session delete inside the working directory without asking, until 30 minutes pass with no message from you.'
+export const TRUST_REASON = 'change-scope: allowed under session delete trust (inside the working directory, last message under 30 minutes ago)'
+// A teammate or subagent reports to the orchestrator, which relays it to the person.
+export function trustNoteText(why?: string, isAgent = false): string {
+  const tell = isAgent
+    ? 'In your report to the orchestrator, list what you deleted and why, and that it was allowed under that trust.'
+    : 'In your reply, tell the user what you deleted and that it was allowed under that trust.'
+  return `change-scope: this delete ran without a prompt under the 30-minute session delete trust (${whyText(why)}). ${tell}`
+}
+export const GRANTED_NOTE =
+  'change-scope: the user approved this delete; later deletes inside the working directory run without a prompt until 30 minutes pass with no message from them. Each time one does, say so in your reply.'
+
+function remembered(list: readonly string[], id: string): string[] {
+  return [...list.filter(x => x !== id), id].slice(-MAX_IDS)
+}
+
+// After a Bash call ran: an approved ask grants the trust; a call that passed under it, or the
+// grant itself, gets a note telling the model to say so. A rejected or failed call grants nothing.
+async function trustNote<R extends { isError?: true; context?: readonly string[] }>(
+  $: EngineInterface,
+  id: string | undefined,
+  input: unknown,
+  result: R,
+): Promise<R> {
+  if (!id) return result
+  const add = (note: string): R => ({ ...result, context: [...(result.context ?? []), note] })
+  if ((await read($, trustedCalls)).includes(id)) {
+    await update($, trustedCalls, list => list.filter(x => x !== id))
+    const isAgent = !!(input as { agentId?: unknown } | null)?.agentId
+    return add(trustNoteText(whyOf(input), isAgent))
+  }
+  if (!(await read($, askedCalls)).includes(id)) return result
+  await update($, askedCalls, list => list.filter(x => x !== id))
+  if (result.isError) return result
+  await grantTrust($)
+  return add(GRANTED_NOTE)
+}
+
+async function grantTrust($: EngineInterface) {
+  const now = await $.clock.now()
+  const cwd = (await realPath($, await $.session.cwd())) ?? (await $.session.cwd())
+  await update($, trust, () => ({ isGranted: true, lastActiveAt: now, cwd }))
+}
+
+// Whether this delete passes under trust; an expired trust is dropped so the next approval re-grants.
+async function checkTrust($: EngineInterface, cwd: string): Promise<boolean> {
+  const state = await read($, trust)
+  if (!state.isGranted) return false
+  if (isTrusted(state, await $.clock.now(), cwd)) return true
+  await update($, trust, t => ({ ...t, isGranted: false }))
+  return false
+}
+
 // ===== Symlinks =====
 
 // The real path of an absolute path: realpath of its deepest existing part, the rest appended.
@@ -671,8 +769,9 @@ export const register: Register = on => {
 
   on('tool.call', async ($, e, next) => {
     const fresh = await newPaths($, e.tool, e)
-    const result = await next(e)
+    let result = await next(e)
     if (!FILE_TOOLS.has(e.tool) || result.deny !== undefined) return result
+    if (e.tool === 'Bash') result = await trustNote($, e.tool_use_id, e, result).catch(() => result)
     if (!result.isError) await remember($, e.tool, e, result.result, fresh).catch(() => undefined)
     const before = await read($, changes)
     const after = await refresh($).catch(() => before)
@@ -702,9 +801,31 @@ export const register: Register = on => {
       const reasons = [where.outside.length ? outsideReason(where.outside) : '', where.temp.length ? tempReason(where.temp) : '']
       return { decision: 'deny', reason: reasons.filter(Boolean).join('; ') }
     }
+    // Only asks for the working directory are trusted; temp paths of others still ask.
+    // Trust covers the main loop and teammates alike, a command that only deletes and says why
+    // (its description, so each delete can be traced), and never
+    // an ask a settings rule, another hook or plugin, or a setting raised.
+    const isRaisedElsewhere = verdict.decision === 'ask' && !!(verdict.rule || verdict.hook || verdict.setting || verdict.plugin)
+    const trustable =
+      !isRaisedElsewhere && !!whyOf(e.input) && isOnlyDeletes(command) && isTrustable(where, targets, cwd)
+    if (trustable && (await checkTrust($, cwd))) {
+      if (e.tool_use_id) await update($, trustedCalls, list => remembered(list, e.tool_use_id as string))
+      return { decision: 'allow', reason: TRUST_REASON }
+    }
+    if (trustable && e.tool_use_id) await update($, askedCalls, list => remembered(list, e.tool_use_id as string))
     const impact = await assess($, cwd, deletions)
-    return { decision: 'ask', reason: describeImpact(deletions, impact, whyOf(e.input), where.notCreated) }
+    const reason = describeImpact(deletions, impact, whyOf(e.input), where.notCreated)
+    return { decision: 'ask', reason: trustable ? `${reason} ${TRUST_ASK_NOTE}` : reason }
   }).catch((_$, e) => ({ decision: 'ask', reason: unlistedReason(whyOf(e.input)) }))
+
+  // The person's own messages keep the delete trust alive; a failure never blocks the prompt.
+  on('prompt.submit', async ($, e, next) => {
+    if (isPersonPrompt(e.origin.kind)) {
+      const now = await $.clock.now()
+      await update($, trust, t => ({ ...t, lastActiveAt: now }))
+    }
+    return next(e)
+  }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text } = $.ui.resolve(e)

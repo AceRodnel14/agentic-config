@@ -21,7 +21,7 @@ Cover the happy path, bad input, auth/permission edges and restart/idempotency.
 
 ## Tools (use what the stack already has)
 - Go: `go test`; Python: `pytest`; React/TS: `vitest`.
-- UI flows: Playwright with the visible WSL Chrome (core.md "Browser work").
+- UI flows: Playwright with the WSL Chrome (core.md "Browser work": visible when the user asks to watch).
 - HTTP APIs: `curl` or `httpie`; load smoke: k6-style short runs with a few users.
 
 ## Smoke environments (temporary, isolated)
@@ -48,7 +48,7 @@ Report failures with steps, expected vs actual, and the owner: backend, frontend
 infra. Send them to the owner and re-test after the fix. Never edit app code yourself.
 
 ## Scraping and data extraction
-When a task needs data from a web app, follow core.md "Browser work": visible Chrome,
+When a task needs data from a web app, follow core.md "Browser work" (visible when the user asks or a login is needed),
 pause at logins for the user, never handle passwords. Save results as files the next task can use.
 Reports and anything that may feed a context file use placeholders (`<user>`, `<domain>`,
 `<password>`) instead of real usernames, passwords or the user's domains (core.md).

@@ -248,3 +248,7 @@ Ship changes with the repo-local `release` skill: it picks the next version from
 (installed copies stay pinned until `version` changes), and opens the GitLab MR.
 
 Rule: no secrets, tokens or real account IDs anywhere in this repo.
+
+---
+
+_Developed with assistance from Claude (Claude Opus 5.5)._

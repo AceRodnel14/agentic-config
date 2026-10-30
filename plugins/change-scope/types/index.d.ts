@@ -15,6 +15,15 @@ export type ChangeSet = {
   files: ChangedFile[]
 }
 
+// Session delete trust: granted by approving a delete ask; lapses 30 min after lastActiveAt.
+export type DeleteTrust = {
+  isGranted: boolean
+  // ms ($.clock.now()) of the person's last message or approval.
+  lastActiveAt: number
+  // The real working directory it was granted in; another one does not carry it.
+  cwd: string
+}
+
 declare module 'claude-code' {
   interface PluginState {
     'change-scope': {
@@ -22,6 +31,10 @@ declare module 'claude-code' {
       hasOpened: boolean
       // Temp paths this session created (the last 200); deleting them needs no prompt.
       created: string[]
+      trust: DeleteTrust
+      // tool_use_ids (last 50) of delete calls that asked, and that passed under trust.
+      askedCalls: string[]
+      trustedCalls: string[]
     }
   }
 }
