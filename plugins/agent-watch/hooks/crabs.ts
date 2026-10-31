@@ -43,6 +43,9 @@ export function lookOf(name: string, spare = 0): Look {
 
 const W = 16
 const H = 10
+// CSS px per sprite cell: taller than wide, so the crab spans the row's five lines.
+const SCALE_X = 6
+const SCALE_Y = 8
 
 // Two working frames: claws up, claws out. B body, K eye.
 const FRAMES = [
@@ -155,12 +158,12 @@ export function cellsOf(costume: Costume, colour: string, status: AgentRunStatus
   return cells
 }
 
-/** The SVG markup for one crab, 2 CSS px per cell. */
+/** The SVG markup for one crab, SCALE_X by SCALE_Y CSS px per cell. */
 export function crabSvg(costume: Costume, colour: string, status: AgentRunStatus, tick: number): string {
   const rects = cellsOf(costume, colour, status, tick)
     .map(([x, y, c]) => `<rect x="${x}" y="${y}" width="1" height="1" fill="${c}"/>`)
     .join('')
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W * 2}" height="${H * 2}" shape-rendering="crispEdges">${rects}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W * SCALE_X}" height="${H * SCALE_Y}" preserveAspectRatio="none" shape-rendering="crispEdges">${rects}</svg>`
 }
 
 /** The terminal's crab: one short line in the crab's colour. */
@@ -171,4 +174,4 @@ export function crabText(status: AgentRunStatus, tick: number): string {
   return Math.floor(tick / 3) % 2 ? '/(°,°)\\' : '\\(°,°)/'
 }
 
-export const SPRITE = { width: W * 2, height: H * 2 }
+export const SPRITE = { width: W * SCALE_X, height: H * SCALE_Y }

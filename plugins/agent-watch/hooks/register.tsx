@@ -271,8 +271,11 @@ export const register: Register = on => {
     const tick = await read($, frame)
     const now = await $.clock.now()
     const columns = e.props.bodyColumns || 40
-    const barWidth = Math.min(24, Math.max(6, columns - 24))
-    const room = Math.max(1, Math.floor(((e.viewport?.rows ?? 24) - 3) / 2))
+    // The bar has its own line; leave room for the crab beside it.
+    const barWidth = Math.min(24, Math.max(6, columns - 16))
+    // Each agent takes five lines: name, progress bar, tools, model, cost.
+    // The header's captain crab is as tall as a row, so keep about six rows for the header.
+    const room = Math.max(1, Math.floor(((e.viewport?.rows ?? 24) - 6) / 5))
     const running = list.filter(a => a.status === 'running')
     const finished = list.filter(a => a.status !== 'running').sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0))
     const shown = [...running, ...finished].slice(0, room)
@@ -320,11 +323,19 @@ export const register: Register = on => {
                     {elapsed((a.endedAt ?? now) - a.startedAt)}
                   </Text>
                 </Box>
-                <Text dimColor={!isRunning} wrap="truncate-end">
-                  {bar} {a.tools} tools{a.lastTool ? ` · ${withActivity(a.lastTool, a.activity)}` : ''} ·{' '}
+                <Text color={isRunning ? COLOR.running : undefined} dimColor={!isRunning} wrap="truncate-end">
+                  {bar}
+                </Text>
+                <Text dimColor wrap="truncate-end">
+                  {a.tools} tools{a.lastTool ? ` · ${withActivity(a.lastTool, a.activity)}` : ''}
+                </Text>
+                <Text dimColor wrap="truncate-end">
                   {shortModel(a.liveModel ?? a.model)}
-                  {ctx} · {money(a.costUsd)}
+                  {ctx}
                   {a.isBackground ? ' · bg' : ''}
+                </Text>
+                <Text dimColor wrap="truncate-end">
+                  {money(a.costUsd)}
                 </Text>
               </Box>
             </Box>

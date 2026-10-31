@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.9 - 2026-10-31
+- agent-watch: the desktop Agents pane's pixel crab is bigger still: 6x8 CSS px per cell (96x80, was 48x30), taller than wide so it spans the row.
+- agent-watch: each Agents pane row has five lines: name/task and elapsed, the progress bar, tools and last tool, model and ctx (plus bg), then the cost estimate on its own line.
+
+## 0.3.8 - 2026-10-31
+- agent-watch: the desktop Agents pane's pixel crab is bigger (3 CSS px per cell, 48x30, was 32x20).
+- agent-watch: each Agents pane row has three lines: name/task and elapsed, the progress bar on its own line, then tools, last tool, model, ctx and cost, so the bar no longer hides the details.
+
 ## 0.3.7 - 2026-10-31
 - `core.md` "Project boundaries": the saved context on agentic-config's `origin/main` is the official source. Auto-memory is read too, but the context file wins when they disagree. Memory that the code on `origin/main` shows is stale is fixed without asking and reported in one line.
 - `core.md` "Task scope": new exception. From any repo's session, after the user agreed to a context save, the reviewer may change only `context/<repo-name>.md` in agentic-config, through the skill's worktree, without switching the user's checkout. The orchestrator may fix that project's auto-memory.

@@ -31,8 +31,9 @@ type without its `plugin:` prefix (`platform-std:qa` reads `qa`).
 | qa | inspector: lab goggles, clipboard | yellow |
 | any other subagent | plain crab | a spare colour by start order (never grey) |
 
-The second line shows the model that answered the latest step, the context fill (`ctx 25%`) and
-an estimated cost (`≈ $0.09 est.`) summed over the subagent's model responses:
+The second line is the progress bar and the third the tool count and the latest tool. The
+fourth shows the model that answered the latest step and the context fill (`ctx 25%`), the
+fifth an estimated cost (`≈ $0.09 est.`) summed over the subagent's model responses:
 - Prices are list API prices per million tokens in `hooks/pricing.ts` (as of `PRICES_AS_OF`);
   update the table when prices change. On a subscription plan nothing is billed per token, so it
   is what the work would cost on the API.

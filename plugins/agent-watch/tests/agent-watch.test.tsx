@@ -90,7 +90,8 @@ test('a subagent shows while it runs, counts its tools, and finishes', async ($,
   expect((await after.find({ type: 'Text', text: /✓ Explore/ }))?.text).toBeDefined()
   expect((await after.find({ type: 'Text', text: /◌ Standby · 1 finished/ }))?.text).toBeDefined()
   // 200×4 + 300×20 + 10k×0.2 + 1.5k×4×1.25 = 16,300 µ$ on Opus 5.5.
-  expect((await after.find({ type: 'Text', text: /opus-5-5 · ≈ \$0\.02 est\./ }))?.text).toBeDefined()
+  expect((await after.find({ type: 'Text', text: /^opus-5-5$/ }))?.text).toBeDefined()
+  expect((await after.find({ type: 'Text', text: /^≈ \$0\.02 est\.$/ }))?.text).toBeDefined()
   await after.unmount()
 })
 
@@ -138,7 +139,8 @@ test('a teammate shows its short name, crab, live model, context and cost', asyn
   expect((await desktop.find({ type: 'Text', text: /qa · smoke test/ }))?.text).toBeDefined()
   expect(await desktop.find({ type: 'Text', text: /platform-std:qa/ })).toBeFalsy()
   // 10k×2 + 2k×10 + 240k×0.2 = 88,000 µ$; context 250k of 1M.
-  expect((await desktop.find({ type: 'Text', text: /sonnet-5-5 · ctx 25% · ≈ \$0\.09 est\./ }))?.text).toBeDefined()
+  expect((await desktop.find({ type: 'Text', text: /^sonnet-5-5 · ctx 25% · bg$/ }))?.text).toBeDefined()
+  expect((await desktop.find({ type: 'Text', text: /^≈ \$0\.09 est\.$/ }))?.text).toBeDefined()
   expect(await desktop.find({ type: 'Svg' })).toBeTruthy()
   await desktop.unmount()
 

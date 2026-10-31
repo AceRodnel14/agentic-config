@@ -1,6 +1,6 @@
 {
   "name": "agent-watch",
-  "version": "0.3.7",
+  "version": "0.3.9",
   "description": "Animated view of running subagents: a live band above the prompt and an Agents pane with progress per agent",
   "author": {
     "name": "TODO-owner-name"
