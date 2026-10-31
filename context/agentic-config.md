@@ -1,5 +1,5 @@
 # agentic-config
-_Last checkpoint: 2026-10-29_
+_Last checkpoint: 2026-10-31_
 
 ## Purpose
 Central Claude Code plugin marketplace (`agentic-config`) for the user's repos, plus
@@ -7,23 +7,30 @@ Central Claude Code plugin marketplace (`agentic-config`) for the user's repos, 
 
 ## Stack and layout
 - `.claude-plugin/marketplace.json` lists five plugins under `plugins/`:
-  - `platform-std` (always on): `standards/*.md` (`core.md` + domain files), `agents/`
-    (orchestrator, reviewer, rnd, qa, backend, frontend, infra, rea), `settings.json`
+  - `platform-std` (always on): `standards/*.md` (`core.md`, `apps.md`, `frontend.md`, ...),
+    `agents/` (orchestrator, reviewer, rnd, qa, backend, frontend, infra, rea), `settings.json`
     (orchestrator = main agent), `skills/` (context-checkpoint, esp-board),
     `hooks/hooks.json` + `scripts/*.py` (session_start, guard, context_checkpoint).
   - Mods (TSX hooks modules, `hooks/register.tsx` + `types/index.d.ts` + `tests/*.test.tsx`):
     `change-scope` (Changes pane, Bash delete guard, session delete trust), `agent-watch`
-    (subagent band + pane), `burn-meter` (plan usage band/pane), `chime` (Windows-host tones).
-- `templates/`: consuming-repo `settings.json`, app starters (`app/` Go, `app-web/` React),
-  `user-settings.wsl.json`.
+    (subagent band + Agents pane; `hooks/crabs.ts`, `hooks/pricing.ts`), `burn-meter` (plan
+    usage band/pane), `chime` (Windows-host tones).
+- `templates/`: consuming-repo `settings.json`, `user-settings.wsl.json`, and app starters
+  copied in this order: `app/` (Go), `app-web/` (React UI: theme, Menu > Appearance, ESLint),
+  then optional `app-accounts/` (users, sessions, master key, Postgres compose, own README),
+  `app-accounts-web/` (its UI), `app-backup-all/` (needs accounts). Overlays ship no go.mod;
+  apps.md lists the pinned `go get` lines.
 - `docs/internal-tls.md`: runbook for the internal self-signed wildcard cert.
 - `.claude/skills/release/`: versioning + MR workflow for this repo.
 
 ## How to build, test, run
-- Validate: `claude plugin validate .` (the `claude` binary is now on PATH in WSL).
-- Python tests: `uv run --with pytest pytest tests`; lint: `uvx ruff check plugins tests`.
-- Mod tests: `claude plugin test plugins/<mod>` (e.g. change-scope, 30 tests).
-- Mod API types: written by the plugin-authoring skill; grep its `claude-code.d.ts` for events.
+- Validate: `claude plugin validate .` (the `claude` binary is on PATH in WSL).
+- Python tests: `uv run --with pytest pytest tests` (system python has no pytest);
+  lint: `uvx ruff check plugins tests`. Template store tests need `TEST_DATABASE_URL`
+  (throwaway `postgres:18-alpine`), else they skip.
+- Mod tests: `claude plugin test plugins/<mod>` (agent-watch 7, change-scope 30).
+- Mod API types: written by the plugin-authoring skill; grep its `claude-code.d.ts`. Type-check
+  with a current TypeScript (`npx -y -p typescript@5.9.3 tsc`); the system `tsc` is too old.
 - CI (`.gitlab-ci.yml`): gitlab-actions `lint_all` and `sync_to_github_remove_sensitive`.
 
 ## Deploy target
@@ -38,48 +45,66 @@ after a merge: pull main, `claude plugin marketplace update agentic-config`, the
 - Ship via the `release` skill: branch `ai/<version>`, CHANGELOG section per version,
   `AI-ed: ` commits and MR title, MR via push options. Never push to main or merge.
 - An unmerged `ai/<version>` branch takes further changes into its open MR (same version).
-- Context MRs: `ai/context-<repo>` from a worktree; no CHANGELOG, no version bump.
+- Context MRs: `ai/context-<repo>` from a git worktree in the scratchpad (never the user's
+  checkout, no temp clones), allowed from any repo's session after the user agrees; no
+  CHANGELOG, no version bump.
 - Plugin `version` = repo version on release.
 - Team flow: orchestrator plans; reviewer briefs, reviews everything and finalises MRs;
-  orchestrator does ownerless work (this repo's plugins, skills, docs).
+  orchestrator does ownerless work (this repo's plugins, mods, skills, docs).
+- Agent models: backend, frontend, infra, qa, rnd on Sonnet; orchestrator, reviewer, rea on Opus.
 - Commands for the user: one `bash` block, one command per line, no `&&`.
 
 ## Decisions and rationale
 - Plugin CLAUDE.md isn't loaded, so standards are injected by a SessionStart hook.
+- The saved context on `origin/main` is the official source; local auto-memory is read too,
+  but the context file wins. At session start the orchestrator compares them and checks the
+  project's `origin/main` code to see which is stale (stale context: offer a save; stale
+  memory: fix it and tell the user).
 - No hook exposes context %, so the checkpoint hook reads usage from the transcript.
 - Trust is marked by `AGENTIC_TRUSTED_HOST=1` in this WSL's user settings only.
 - change-scope delete trust (0.3.6): approving one in-cwd delete ask lets later in-cwd
-  deletes run without a prompt (main loop and teammates) until the user's last message is
-  over 30 min old. Limited to delete-only commands with resolved paths and a Bash
-  `description`; never overrides another rule/hook/plugin ask; denies unchanged. Approval
-  is detected as `tool.call` firing for an asked `tool_use_id`. The trusted call's note
-  reaches the model via `tool.call` result `context`. Hook asks are the person's (no
-  classifier settles them), so auto mode can't grant trust.
+  deletes run without a prompt until the user's last message is over 30 min old. Delete-only
+  commands with resolved paths and a Bash `description`; never overrides another ask.
 - The desktop permission dialog can't be customised; hook asks only offer "Allow once".
+- change-scope trust: approval is detected as `tool.call` firing for an asked `tool_use_id`;
+  hook asks are the person's (no classifier settles them), so auto mode can't grant trust.
 - "Delete only files the task works on" is a written rule only (user chose not to enforce).
-- No root `CLAUDE.md` here either (migrated into this file 2026-10-29): this file is the only
-  project context, so it depends on platform-std's SessionStart hook working.
-- Frontend default React + TS + Vite; ESP UIs plain HTML/JS. IaC: OpenTofu with
-  GitLab-managed HTTP state. All builds amd64 + arm64.
+- ESP UIs are plain HTML/JS. IaC: OpenTofu with GitLab-managed HTTP state. All builds amd64 + arm64.
+- No root `CLAUDE.md` in any repo, this one included: context lives in `context/<repo>.md`.
+- App stack (apps.md): Go + React/TS/Vite, Postgres + pgx the default DB, distroless runtime
+  (alpine only for a CLI tool), TypeScript pinned `~6.0` until typescript-eslint supports 7.
+  The template code was lifted from certifire (passman is legacy, updated later). The reviewer
+  decides per new app whether it needs users and backup-all, asking the user when unsaid.
+- Template brute-force protection is certifire's, kept on purpose: 5 failures per username +
+  client address in 5 min lock that pair; login, change password and the admin master-key check
+  share it; no overall per-IP limit.
+- Theme: light by default, one brand hue per app (`DEFAULT_HUE`); Appearance opens from the
+  top-right menu (per browser) or the user dropdown (per user with accounts).
+- agent-watch Agents pane: our own crab sprites, a fixed costume + colour per teammate,
+  short names, live model, context % (subagent model's own window) and an estimated API cost
+  from a dated price table (`hooks/pricing.ts`). Savvy Progress / crab-cam were researched and
+  not adopted (research/claude-code-progress-mods.md). The band and burn-meter stay untouched.
 
 ## Current work
-- 0.3.6 open as MR 20 (task-scope rule, browser work, change-scope session delete trust,
-  command-block rule). Waiting for the user to merge.
+- 0.3.7 open as MR 23: context priority + cross-repo context MRs, app template overlays,
+  rnd on Sonnet, agent-watch pane. Waiting for the user to merge.
+- After merge: check the crabs live in the desktop app and the terminal.
 - Open: confirm in a real desktop session that the user's messages arrive with origin
-  `composer`/`sdk` (else trust would never renew); user will test after merging.
-- Untracked `research/*.md` notes (discord-teams-webhooks, self-signed-tls-chrome,
-  traefik-docker-compose-edge) are not in any MR yet.
+  `composer`/`sdk` (else change-scope trust would never renew).
+- Keep `hooks/pricing.ts` prices current (dated 2026-10-06).
 
 ## Gotchas
 - `docker` in WSL is Docker Desktop's Windows binary; user approved its use.
 - ESP: PlatformIO via uv; boards reach WSL via usbipd-win; `esp-board` skill unlocks
   device commands per session.
 - `/mnt/` access is denied (guard + settings deny rules).
-- `glab` is installed but not logged in; MRs use push options.
+- `glab` works for reading MRs; MRs are created and updated with push options.
 - Trusted WSL only: free to download/install and use sudo.
 - Browser tasks: WSL Google Chrome, visible via WSLg when the user asks; headed
   Playwright as fallback. Logins: pause, tell the user, wait.
 - Mod tests: the test `$` has no `$.state`; seed state with `on('state.get', ...)`, and
-  `$.clock.now()` needs `mock.clock(on, ...)`. An unmocked clock makes the guard's
-  `.catch` ask.
+  `$.clock.now()` needs `mock.clock(on, ...)` (an unmocked clock makes the guard's `.catch` ask).
+  A `$` stand-in answers `{ value: ... }`.
+  `turn.step` streams: its hook is an `async function*` with `yield* next(e)`.
+- `find()` in mod tests returns a falsy non-undefined when nothing matches: use toBeFalsy.
 - Sessions run a 1M context window (`context_window_tokens` plugin option).
