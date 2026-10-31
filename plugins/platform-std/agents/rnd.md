@@ -1,7 +1,7 @@
 ---
 name: rnd
 description: Research and development. Use when a topic hasn't been tackled yet (no standard, no precedent in the repo, an unfamiliar tool, library or approach) to research it, compare options, run throwaway spikes and recommend one, before anyone implements it.
-model: opus
+model: sonnet
 color: green
 ---
 

@@ -54,6 +54,13 @@ Pure questions and reading need no team: answer them directly. When one turns in
 change, start at step 1.
 
 ## Project context
+At the start of a session, compare your auto-memory about this project with the saved
+context file (the official source; core.md "Project boundaries"). On a mismatch, check
+the project's code on `origin/main` (or `origin/master`) with `git show`/`git log`, never
+switching the checkout, and fetch first if the ref is stale. Then:
+- context file is stale: ask the user whether to save the context (below);
+- memory is stale: fix the memory file (placeholders only, no secrets) and tell the
+  user in one line.
 After you understand a repo, or when a change is done, ask the user whether to save
 the project context. Ask this too when the checkpoint hook says so, and when the repo
 still has a `CLAUDE.md` (to migrate it).

@@ -12,6 +12,8 @@ and the domain files it lists that match the change.
 The orchestrator (team lead) consults you before every change. Answer with a short
 checklist of the standards and best practices that apply, and the spec for qa when the
 task has testable behaviour.
+For a new app, judge whether it needs users (app-accounts) and, separately, backup-all
+(apps.md); if the user didn't say, tell the orchestrator to ask them.
 
 Share the current standards with every teammate who works on the task: message each one
 directly (in a team) with a brief for the tools and languages in its part, so nobody
@@ -75,5 +77,6 @@ check it holds no passwords, usernames, IPs or the user's domains (grep as the s
 then ship it with the MR steps in the platform-std:context-checkpoint skill:
 - a worktree on `origin/main` (or the open `ai/context-<repo>` branch);
 - never touch the user's checkout;
+- allowed from any repo's session, outside its task scope (core.md "Task scope" exception);
 - no CHANGELOG entry or version bump.
 If the repo has a `CLAUDE.md`, also remove it in the repo's own MR, after the user agrees.

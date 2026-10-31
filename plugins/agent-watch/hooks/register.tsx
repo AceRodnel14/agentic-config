@@ -2,6 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderElement } from 'claude-code'
 
 import type { AgentRunStatus, MainRun, WatchedAgent } from '../types'
+import { crabSvg, crabText, isRole, lookOf, SPRITE } from './crabs'
+import { contextPct, costOf, money } from './pricing'
 
 const PANE = 'agent-watch'
 const TITLE = 'Agents'
@@ -28,6 +30,11 @@ export function scanner(width: number, tick: number): string {
 
 export function shortModel(model: string): string {
   return model.replace(/^claude-/, '').replace(/-\d{8}$/, '')
+}
+
+/** The name the pane shows: the spawn's `name`, else the type without its `plugin:` prefix. */
+export function shortName(type: string, name?: string): string {
+  return name?.trim() || type.replace(/^.*:/, '')
 }
 
 export function compact(n: number): string {
@@ -142,7 +149,11 @@ export const register: Register = on => {
     // The first subagent of a batch shows the band again and opens the pane.
     const isFirst = !(await read($, agents)).some(a => a.status === 'running')
     if (isFirst) await update($, isBandHidden, () => false)
+    const name = shortName(e.subagentType, e.name)
+    const spare = isRole(name) ? undefined : (await read($, agents)).filter(a => !isRole(a.name ?? shortName(a.type))).length
     const agent: WatchedAgent = {
+      name,
+      spare,
       id: started.agentId,
       toolUseId: e.tool_use_id,
       description: e.description,
@@ -167,6 +178,36 @@ export const register: Register = on => {
       startTicker($)
     }
     return next(e)
+  })
+
+  // Each model response of a subagent: the model that answered, its context fill and the cost so far.
+  // turn.step streams: forward the chunks untouched and read the finished response.
+  on('turn.step', async function* ($, e, next) {
+    const result = yield* next(e)
+    const agentId = e.agentId
+    const usage = result.usage
+    if (agentId && usage) {
+      const model = usage.model || e.model
+      const step = costOf(model, usage)
+      let window: number | undefined
+      try {
+        window = (await $.session.usage()).context.window
+      } catch {
+        window = undefined
+      }
+      const ctxPct = contextPct(model, usage, window)
+      await patch(
+        $,
+        a => a.id === agentId,
+        a => ({
+          ...a,
+          liveModel: model,
+          ctxPct,
+          costUsd: step === undefined ? a.costUsd : (a.costUsd ?? 0) + step,
+        }),
+      )
+    }
+    return result
   })
 
   on('tool.call', async ($, e, next) => {
@@ -197,12 +238,35 @@ export const register: Register = on => {
         ? usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens + usage.output_tokens
         : undefined
       await finish($, a => a.id === agentId, status, tokens)
+      // No step was seen (e.g. the mod reloaded mid-run): price the turn's total instead.
+      if (usage) {
+        const total = costOf(usage.model, usage)
+        await patch($, a => a.id === agentId && a.costUsd === undefined, a => ({ ...a, costUsd: total }))
+      }
     }
     return result
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Text } = $.ui.resolve(e)
+    const ui = $.ui.resolve(e)
+    const { Box, Text } = ui
+    // Desktop, VS Code and mobile draw pixel crabs; the terminal a short coloured text crab.
+    const Svg = e.surface !== 'terminal' && 'Svg' in ui ? ui.Svg : undefined
+    const crab = (who: string, spare: number | undefined, status: AgentRunStatus, tick: number, type = who) => {
+      const look = lookOf(who, spare)
+      return Svg ? (
+        <Box flexShrink={0} marginRight={1}>
+          <Svg
+            source={crabSvg(look.costume, look.colour, status, tick)}
+            alt={`${who} crab (${type}, ${look.costume})`}
+            width={SPRITE.width}
+            height={SPRITE.height}
+          />
+        </Box>
+      ) : (
+        <Text color={look.colour}>{crabText(status, tick)} </Text>
+      )
+    }
     const list = await read($, agents)
     const tick = await read($, frame)
     const now = await $.clock.now()
@@ -220,37 +284,49 @@ export const register: Register = on => {
           ? `${SPINNER[tick % SPINNER.length]} Main session working · ${elapsed(now - run.startedAt)}`
           : STANDBY
 
-    if (list.length === 0) {
-      return <Text dimColor>{state} · no subagents yet. They show up here as they start.</Text>
-    }
+    // The main session is the orchestrator: its captain crab leads the pane while it works.
+    const header = (
+      <Box>
+        {run ? crab('orchestrator', undefined, 'running', tick) : null}
+        <Text dimColor>
+          {state}
+          {list.length === 0 ? ' · no subagents yet. They show up here as they start.' : ` · ${finished.length} finished`}
+        </Text>
+      </Box>
+    )
+    if (list.length === 0) return header
 
     return (
       <Box flexDirection="column">
-        <Text dimColor>
-          {state} · {finished.length} finished
-        </Text>
+        {header}
         {shown.map(a => {
           const pad = '  '.repeat(depth(a, list))
           const isRunning = a.status === 'running'
           const icon = isRunning ? SPINNER[tick % SPINNER.length] : ICON[a.status]
           const bar = isRunning ? scanner(barWidth, tick) : '▰'.repeat(barWidth)
+          const who = a.name ?? shortName(a.type)
+          const ctx = a.ctxPct === undefined ? '' : ` · ctx ${a.ctxPct}%`
           return (
-            <Box key={a.id} flexDirection="column">
-              <Box justifyContent="space-between">
-                <Text color={COLOR[a.status]} wrap="truncate-end">
-                  {pad}
-                  {icon} {a.type} · {a.description}
-                </Text>
-                <Text dimColor tabular>
-                  {' '}
-                  {elapsed((a.endedAt ?? now) - a.startedAt)}
+            <Box key={a.id}>
+              <Text>{pad}</Text>
+              {crab(who, a.spare, a.status, tick, a.type)}
+              <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+                <Box justifyContent="space-between">
+                  <Text color={COLOR[a.status]} wrap="truncate-end">
+                    {icon} {who} · {a.description}
+                  </Text>
+                  <Text dimColor tabular>
+                    {' '}
+                    {elapsed((a.endedAt ?? now) - a.startedAt)}
+                  </Text>
+                </Box>
+                <Text dimColor={!isRunning} wrap="truncate-end">
+                  {bar} {a.tools} tools{a.lastTool ? ` · ${withActivity(a.lastTool, a.activity)}` : ''} ·{' '}
+                  {shortModel(a.liveModel ?? a.model)}
+                  {ctx} · {money(a.costUsd)}
+                  {a.isBackground ? ' · bg' : ''}
                 </Text>
               </Box>
-              <Text dimColor={!isRunning} wrap="truncate-end">
-                {pad}  {bar} {a.tools} tools{a.lastTool ? ` · ${withActivity(a.lastTool, a.activity)}` : ''} · {shortModel(a.model)}
-                {a.tokens ? ` · ${compact(a.tokens)} tok` : ''}
-                {a.isBackground ? ' · bg' : ''}
-              </Text>
             </Box>
           )
         })}

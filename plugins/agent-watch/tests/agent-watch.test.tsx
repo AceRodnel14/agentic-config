@@ -1,6 +1,8 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { activityOf, elapsed, scanner } from '../hooks/register'
+import { cellsOf, crabSvg, lookOf } from '../hooks/crabs'
+import { contextPct, costOf, money } from '../hooks/pricing'
+import { activityOf, elapsed, scanner, shortName } from '../hooks/register'
 
 const PANE = {
   plugin: 'agent-watch',
@@ -87,8 +89,91 @@ test('a subagent shows while it runs, counts its tools, and finishes', async ($,
   const after = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect((await after.find({ type: 'Text', text: /✓ Explore/ }))?.text).toBeDefined()
   expect((await after.find({ type: 'Text', text: /◌ Standby · 1 finished/ }))?.text).toBeDefined()
-  expect((await after.find({ type: 'Text', text: /opus-5-5 · 12k tok/ }))?.text).toBeDefined()
+  // 200×4 + 300×20 + 10k×0.2 + 1.5k×4×1.25 = 16,300 µ$ on Opus 5.5.
+  expect((await after.find({ type: 'Text', text: /opus-5-5 · ≈ \$0\.02 est\./ }))?.text).toBeDefined()
   await after.unmount()
+})
+
+test('a teammate shows its short name, crab, live model, context and cost', async ($, on) => {
+  mock.clock(on)
+  on('command.register', () => ({ value: { command: 'agent-watch' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 1_000_000 }, rateLimits: [] } }))
+  on('agent.spawn', () => ({ model: 'sonnet', agentId: 'q1' }))
+  on('turn.step', async function* () {
+    return {
+      turnId: 't1',
+      index: 0,
+      answer: '',
+      toolUses: [],
+      stopReason: 'end_turn',
+      usage: {
+        model: 'claude-sonnet-5-5',
+        input_tokens: 10_000,
+        output_tokens: 2_000,
+        cache_read_input_tokens: 240_000,
+        cache_creation_input_tokens: 0,
+      },
+    }
+  })
+
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.agent.spawn({
+    tool_use_id: 'tu2',
+    prompt: 'test it',
+    description: 'smoke test',
+    subagentType: 'platform-std:qa',
+    name: 'qa',
+    provider: { plugin: 'platform-std', tier: 'user' },
+    parentModel: 'claude-opus-5-5',
+    background: true,
+    fork: false,
+  })
+  for await (const _ of $.turn.step({ turnId: 't1', index: 0, model: 'sonnet', messageCount: 3, agentId: 'q1' })) {
+    // drain
+  }
+
+  const desktop = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await desktop.find({ type: 'Text', text: /qa · smoke test/ }))?.text).toBeDefined()
+  expect(await desktop.find({ type: 'Text', text: /platform-std:qa/ })).toBeFalsy()
+  // 10k×2 + 2k×10 + 240k×0.2 = 88,000 µ$; context 250k of 1M.
+  expect((await desktop.find({ type: 'Text', text: /sonnet-5-5 · ctx 25% · ≈ \$0\.09 est\./ }))?.text).toBeDefined()
+  expect(await desktop.find({ type: 'Svg' })).toBeTruthy()
+  await desktop.unmount()
+
+  const terminal = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await terminal.find({ type: 'Svg' })).toBeFalsy()
+  expect((await terminal.find({ type: 'Text', text: /\(°,°\)/ }))?.text).toBeDefined()
+  await terminal.unmount()
+})
+
+test('shortName, prices and crab looks', () => {
+  expect(shortName('platform-std:reviewer')).toBe('reviewer')
+  expect(shortName('Explore')).toBe('Explore')
+  expect(shortName('platform-std:qa', 'qa')).toBe('qa')
+  expect(costOf('claude-mystery-9', { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 })).toBeUndefined()
+  expect(money(undefined)).toBe('≈ ? est.')
+  expect(money(0.001)).toBe('≈ <$0.01 est.')
+  const u = { input_tokens: 150_000, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
+  // Haiku 5.5 above 100K prompt tokens: $0.50 per MTok input.
+  expect(Math.round((costOf('claude-haiku-5-5', u) ?? 0) * 1e6)).toBe(75_000)
+  expect(contextPct('claude-haiku-4-5', u)).toBe(75)
+  // The subagent model's own window wins over the main session's; the session's is the fallback.
+  expect(contextPct('claude-sonnet-5-5', u, 200_000)).toBe(15)
+  expect(contextPct('claude-mystery-9', u, 200_000)).toBe(75)
+  const one = { input_tokens: 1_000_000, output_tokens: 0, cache_read_input_tokens: 1_000_000, cache_creation_input_tokens: 0 }
+  // Fable 5 (not 5.1): $10 input, $1 cache read per MTok.
+  expect(costOf('claude-fable-5', one)).toBe(11)
+  expect(costOf('claude-fable-5-1', one)).toBe(10.25)
+  expect(lookOf('reviewer').costume).toBe('detective')
+  expect(lookOf('orchestrator').costume).toBe('captain')
+  const spares = [0, 1, 2, 3, 4, 5, 6].map(i => lookOf('Explore', i).colour)
+  expect(spares[6]).toBe(spares[0])
+  expect(new Set(spares.slice(0, 6)).size).toBe(6)
+  for (const c of spares) expect(c).not.toMatch(/^#(8|9|a)\1/i)
+  expect(cellsOf('plain', '#ff0000', 'running', 0).length).toBeGreaterThan(40)
+  expect(crabSvg('captain', '#22b8cf', 'done', 0)).toContain('#f8f9fa')
 })
 
 test('the main session shows a working bar and the pane stays closed', async ($, on) => {

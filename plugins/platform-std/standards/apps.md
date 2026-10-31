@@ -7,13 +7,39 @@ React + TypeScript (Vite) UI embedded in the binary. Start from agentic-config t
   `.dockerignore`, `.gitignore`, `.gitlab-ci.yml`, README with a self-hosting guide,
   `dockerdesc.md`.
 - `templates/app-web/`: overlay for backend + frontend; copy it over `app/` (replaces
-  `Dockerfile` and `.gitlab-ci.yml`, adds `cmd/app/web.go` and `web/`).
+  `Dockerfile` and `.gitlab-ci.yml`, adds `cmd/app/web.go` and `web/`). Includes the theme
+  (light by default, dark/auto selectable; every app sets its own default colour `DEFAULT_HUE`),
+  an "Appearance" item in the upper-right menu that opens the colour/mode picker (saved per
+  browser), shared UI components and ESLint.
+- `templates/app-accounts/`: optional overlay for users: first-run admin setup with a master key
+  shown once, register/login/sessions in Postgres, change password, admin user reset, the
+  `reset-password` CLI, per-user encryption (Argon2id-wrapped data key + master-key escrow) and
+  compose with `postgres:18-alpine`. It replaces the base server/config/main, compose,
+  `.env.example`, `README.md` and `dockerdesc.md`; drop the README's backup-all parts when
+  app-backup-all isn't used. `templates/app-accounts-web/` adds its UI (needs app-web)
+  and saves the theme per user (Appearance in the user dropdown).
+- `templates/app-backup-all/`: optional, needs app-accounts: `POST /api/backup-all` (master key,
+  IP allowlist on the TCP peer, off by default, AES zip). It only adds files.
+
+Copy order: `app`, `app-web`, `app-accounts`, `app-accounts-web`, `app-backup-all`. Overlays ship
+no go.mod, so after copying add their pinned deps, then `go mod tidy`:
+- app-accounts: `go get github.com/jackc/pgx/v5@v5.11.0 golang.org/x/crypto@v0.58.0 golang.org/x/term@v0.47.0`
+- app-backup-all: `go get github.com/yeka/zip@v0.0.0-20231116150916-03d6312748a9` (no release since 2023, kept
+  because certifire uses it), and set `backupName` in `backupall.go` to the repo name.
+
+Users and backup-all are per-app choices: the reviewer judges from the request whether the new
+app needs users, and separately whether it needs backup-all. When the user didn't say, ask them.
 
 Starting a new app: copy the folder(s), rename `go.mod.tmpl` to `go.mod`, replace the
 `example.com/app` module path everywhere, then `<repo-name>`, `<dockerhub-user>` and
 `<github-space>` (`AceRodnel14`) placeholders, and `<model>` in the README's AI note; run `go test ./...` (web: `npm --prefix web install`,
 `npm --prefix web run build` first). agentic-config's `tests/test_app_template.py`
-keeps both variants compiling.
+keeps every combination compiling.
+
+## Database
+- Postgres + pgx (`postgres:18-alpine` in compose) is the default database. An app without
+  state needs none.
+- Runtime image stays distroless; use alpine only when the app runs a CLI tool (say why in the Dockerfile).
 
 ## Always containerized
 - Ships as a multi-arch image (see containers.md) built from the repo's `Dockerfile`.
@@ -31,8 +57,9 @@ keeps both variants compiling.
   subcommand, since distroless has no curl), and CI's test build waits for it.
 - Config only from environment variables, each documented in `.env.example` and the
   README. Logs to stdout. Graceful shutdown on `SIGTERM`. Persistent data under `/data`.
-- The app must start with only `.env.example` defaults (SQLite, demo mode or similar)
-  so the CI smoke run can start it; otherwise set `SMOKE_RUN_ARGS` or `SMOKE_RUN=false`.
+- The app must start with only `.env.example` defaults so the CI smoke run can start it:
+  with an empty or unreachable `DATABASE_URL`, `/healthz` answers 200, `/readyz` 503, and the
+  app retries with backoff. Otherwise set `SMOKE_RUN_ARGS` or `SMOKE_RUN=false`.
 
 ## README: self-hosting guide
 Every app README has a **Self-hosting** section: requirements, `.env` setup, `docker

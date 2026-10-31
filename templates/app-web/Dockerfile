@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Go backend + React/Vite frontend embedded in the binary (templates/app-web). Multi-arch via buildx.
-FROM --platform=$BUILDPLATFORM node:22-alpine AS web
+FROM --platform=$BUILDPLATFORM node:24-alpine AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci

@@ -12,3 +12,34 @@ file names, search patterns, hosts). Nested subagents are indented under their p
 or the main session's elapsed time while it works.
 
 Subagents report no percentage, so the bar shows activity, not completion.
+
+## Crabs, model, context and cost (Agents pane only)
+Each row starts with a crab: pixel art on the desktop (and VS Code), a small coloured text crab
+(`\(°,°)/`) in the terminal. It waves its claws while working; done, failed (red eyes) and
+stopped (closed eyes) have their own pose. Rows show a short name: the spawn's `name`, else the
+type without its `plugin:` prefix (`platform-std:qa` reads `qa`).
+
+| Who | Costume | Colour |
+| :- | :- | :- |
+| orchestrator (main session, in the header while it works) | captain's hat | cyan |
+| reviewer | detective: deerstalker, magnifying glass | red |
+| rnd | astronaut helmet | teal |
+| rea | explorer: pith hat, map | purple |
+| backend | engineer: goggles, wrench | blue |
+| frontend | painter: beret, brush | green |
+| infra | builder: hard hat | amber |
+| qa | inspector: lab goggles, clipboard | yellow |
+| any other subagent | plain crab | a spare colour by start order (never grey) |
+
+The second line shows the model that answered the latest step, the context fill (`ctx 25%`) and
+an estimated cost (`≈ $0.09 est.`) summed over the subagent's model responses:
+- Prices are list API prices per million tokens in `hooks/pricing.ts` (as of `PRICES_AS_OF`);
+  update the table when prices change. On a subscription plan nothing is billed per token, so it
+  is what the work would cost on the API.
+- Cache writes are priced at the 5-minute rate (1.25x input); 1-hour writes (2x) are undercounted.
+- A model missing from the table shows `≈ ? est.`.
+- Context % is the latest request's input tokens over the subagent model's own window (from the
+  table); the session's window is used only for a model the table doesn't know.
+- On the desktop, the crab's description (alt text) carries the full type, e.g. `platform-std:qa`.
+
+The band above the prompt, and burn-meter's `5h · 1w` usage in it, are unchanged.

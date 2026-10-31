@@ -56,6 +56,11 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
   Outside it, open only a specific file the task depends on (e.g. a root kustomization or CI file) and say which.
 - Don't explore or report other apps, deployments or folders. If one really matters to the task,
   send one line to the orchestrator, which asks the user in one line.
+- Exception for project context, from any repo's session: after the user agreed to a context save,
+  the reviewer may change agentic-config's `context/<repo-name>.md` (only that file), through the
+  context-checkpoint skill's worktree only, never switching the user's checkout. The orchestrator
+  may also fix this project's auto-memory (`~/.claude/projects/<cwd-slug>/memory/`) when the
+  code check on `origin/main` shows the memory is stale (Project boundaries).
 
 ## Browser work (trusted WSL)
 - Applies to everyone (orchestrator and every teammate). Use the WSL-installed Google Chrome
@@ -92,6 +97,9 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
   `context/<repo-name>.md` in agentic-config, shipped as an agentic-config MR by the
   context-checkpoint skill. Never write it into another project's file or into these
   shared standards.
+- The saved context on agentic-config's `origin/main` (`context/<repo-name>.md`, as loaded at
+  session start) is the official source. Local auto-memory is read too, but the context
+  file wins when they disagree.
 - Context files, research notes and agent reports may describe the app and its setup.
   They never hold passwords, usernames, secrets, tokens, IPs, account IDs or the user's
   own domains and hostnames (public or private); use placeholders by kind (`<user>`,
@@ -99,7 +107,8 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
 - Repos get no `CLAUDE.md` (don't run `/init`); agentic-config included. An existing one moves into the context
   file the next time we work in that repo, after asking the user (context-checkpoint skill).
 - Ask the user before saving project notes (findings, decisions, context checkpoints),
-  e.g. after understanding a repo or finishing a change.
+  e.g. after understanding a repo or finishing a change. Fixing auto-memory that the
+  project's `origin/main` code shows is stale is the exception: do it and tell the user in one line.
 - Every repo with AI-assisted changes ends its `README.md` with `---` and then the line
   `_Developed with assistance from Claude (<model>)._`, naming the model that made the
   change (e.g. `Claude Opus 5.5`). A change made with another model adds that model to

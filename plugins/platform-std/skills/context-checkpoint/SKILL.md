@@ -48,6 +48,9 @@ Rules:
 ## MR steps (reviewer)
 Branch `B` = `ai/context-<repo-name>`, worktree `W` = `<scratch>/agentic-config-ctx-<repo-name>`.
 The user's checkout of `R` is never switched, stashed or committed to.
+This worktree is the only method (no temp clones), and it is allowed from any repo's session
+(core.md "Task scope" exception). Pushing again to an open `B` updates its MR; re-send the
+title and description on every push (step 6).
 
 1. `git -C R fetch origin --prune` and `git -C R worktree prune`.
 2. Pick the base:

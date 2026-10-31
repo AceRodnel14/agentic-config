@@ -5,6 +5,8 @@
 - Serve the built `dist/` from the Go binary with `embed`, or as its own nginx
   container when the frontend deploys separately.
 - Keep a typed API client in one place; it must match the backend contract.
+- TypeScript is pinned `~6.0` because typescript-eslint 8.x supports only `<6.1`; revisit
+  when typescript-eslint supports TS 7.
 - Lint with ESLint and type-check with `tsc --noEmit`; tests with Vitest
   (component or smoke). Tests and dev dependencies never reach `dist/` or the image.
 - Handle loading and error states; keep the bundle small (check `vite build` output).

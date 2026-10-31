@@ -21,7 +21,9 @@ research/<topic>.md               rnd's research notes, one per topic (generic, 
 docs/<topic>.md                   runbooks for the user's homelab (placeholders only)
 templates/                        consuming-repo settings, app starters, WSL user settings
 templates/app/                    new Go app (backend): code, Dockerfile, compose, CI, self-hosting README
-templates/app-web/                overlay for Go + React/Vite UI embedded in the binary
+templates/app-web/                overlay for Go + React/Vite UI embedded in the binary (theme, ESLint)
+templates/app-accounts(-web)/     optional overlays: users, sessions, master key, encryption, Postgres (+ UI)
+templates/app-backup-all/         optional overlay on app-accounts: POST /api/backup-all
 .claude/skills/release/           this repo's ai/<version> + MR workflow
 ```
 
@@ -251,4 +253,4 @@ Rule: no secrets, tokens or real account IDs anywhere in this repo.
 
 ---
 
-_Developed with assistance from Claude (Claude Opus 5.5)._
+_Developed with assistance from Claude (Claude Opus 5.5, Claude Sonnet 5.5)._
