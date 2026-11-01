@@ -2,10 +2,12 @@
 # Development:  docker compose up --build
 services:
   app:
-    image: ${IMAGE:-<dockerhub-user>/<repo-name>:latest}
+    image: ${IMAGE:-eacer/<repo-name>:latest}
     build: .
     restart: unless-stopped
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     ports:
       - "${APP_BIND:-0.0.0.0}:${APP_PORT:-8080}:8080"
     volumes:

@@ -5,7 +5,13 @@ New apps start from agentic-config `templates/app/`; app baseline in apps.md.
 ## Images
 - Multi-stage Dockerfile: build stage, then a minimal runtime stage
   (distroless or alpine/scratch for Go). Run as non-root.
-- Pin base images by tag (and digest where practical); base images must be multi-arch.
+- Pin every image at least to its minor version, including its OS variant, so a rebuild only gets patch
+  updates and never crosses a minor (`node:24.22-alpine3.24`, `golang:1.26-alpine3.24`, `postgres:18.6-alpine3.24`,
+  `alpine:3.24`). Build and runtime stages share the same Alpine minor. Images without minor tags (distroless)
+  keep their rolling tag; add an `@sha256` digest only when something bumps it. Base images must be multi-arch.
+- apk packages rely on the pinned Alpine branch: no exact `=` pins (the mirror drops old revisions); use
+  `pkg~=X.Y` where a lint needs a constraint, and leave date-versioned packages (`ca-certificates`, `tzdata`) open.
+  Bump minors deliberately, in their own change.
 - `.dockerignore` excludes `.git`, tests, docs, local env files and build caches.
 - Builds are multi-arch (`linux/amd64,linux/arm64`). Images are pushed to Docker Hub
   by the existing GitLab CI pipeline, not from this machine.

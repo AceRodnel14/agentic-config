@@ -14,7 +14,7 @@ React + TypeScript (Vite) UI embedded in the binary. Start from agentic-config t
 - `templates/app-accounts/`: optional overlay for users: first-run admin setup with a master key
   shown once, register/login/sessions in Postgres, change password, admin user reset, the
   `reset-password` CLI, per-user encryption (Argon2id-wrapped data key + master-key escrow) and
-  compose with `postgres:18-alpine`. It replaces the base server/config/main, compose,
+  compose with `postgres:18.6-alpine3.24`. It replaces the base server/config/main, compose,
   `.env.example`, `README.md` and `dockerdesc.md`; drop the README's backup-all parts when
   app-backup-all isn't used. `templates/app-accounts-web/` adds its UI (needs app-web)
   and saves the theme per user (Appearance in the user dropdown).
@@ -31,13 +31,13 @@ Users and backup-all are per-app choices: the reviewer judges from the request w
 app needs users, and separately whether it needs backup-all. When the user didn't say, ask them.
 
 Starting a new app: copy the folder(s), rename `go.mod.tmpl` to `go.mod`, replace the
-`example.com/app` module path everywhere, then `<repo-name>`, `<dockerhub-user>` and
+`example.com/app` module path everywhere, then `<repo-name>`, `<year>` (LICENSE) and
 `<github-space>` (`AceRodnel14`) placeholders, and `<model>` in the README's AI note; run `go test ./...` (web: `npm --prefix web install`,
 `npm --prefix web run build` first). agentic-config's `tests/test_app_template.py`
 keeps every combination compiling.
 
 ## Database
-- Postgres + pgx (`postgres:18-alpine` in compose) is the default database. An app without
+- Postgres + pgx (`postgres:18.6-alpine3.24` in compose) is the default database. An app without
   state needs none.
 - Runtime image stays distroless; use alpine only when the app runs a CLI tool (say why in the Dockerfile).
 
@@ -46,6 +46,11 @@ keeps every combination compiling.
 - `docker-compose.yml` at the root runs the app plus only what it actually needs (core.md
   "Keep it simple") with named volumes; `docker compose up --build` must work from a fresh clone.
   Its healthcheck block stays commented out. No proxy (Traefik) override: app + proxy is a separate topic.
+- Images are published to Docker Hub as `eacer/<repo-name>`. `latest` is the default tag
+  (latest stable); `vX.Y` and `vX.Y.Z` pin a release; `main` and `main-<...>` follow the default branch.
+- Compose's default image is `eacer/<repo-name>:latest` with
+  `build: .`; `.env` is optional (`required: false`) and variables use `${VAR:-}`, not `${VAR:?}`,
+  so CI's `docker compose config` passes without a `.env`.
 
 ## Plain HTTP behind a reverse proxy
 - The app serves plain HTTP on `0.0.0.0:${PORT}` (default `8080`) and never terminates
@@ -57,6 +62,9 @@ keeps every combination compiling.
   subcommand, since distroless has no curl), and CI's test build waits for it.
 - Config only from environment variables, each documented in `.env.example` and the
   README. Logs to stdout. Graceful shutdown on `SIGTERM`. Persistent data under `/data`.
+- `.env.example` lists every variable with sensible defaults; secrets (passwords, keys, tokens) are left
+  empty and commented as required. The README Quick start (and `dockerdesc.md`) says prominently to
+  create `.env` from `.env.example` and fill in the secrets before the first start.
 - The app must start with only `.env.example` defaults so the CI smoke run can start it:
   with an empty or unreachable `DATABASE_URL`, `/healthz` answers 200, `/readyz` 503, and the
   app retries with backoff. Otherwise set `SMOKE_RUN_ARGS` or `SMOKE_RUN=false`.
@@ -64,7 +72,7 @@ keeps every combination compiling.
 ## README: self-hosting guide
 Every app README has a **Self-hosting** section: requirements, `.env` setup, `docker
 compose pull && docker compose up -d`, the variables table, where
-data lives and how to back it up, upgrading (image tags `latest`/`vX.Y`/`vX.Y.Z`), and
+data lives and how to back it up, upgrading (image tag `latest` by default, `vX.Y`/`vX.Y.Z` to pin), and
 the health endpoints. No real hostnames, IPs or accounts: use `app.example.com`.
 
 ## dockerdesc.md: Docker Hub description
@@ -74,7 +82,7 @@ paste into Docker Hub as the repository's full description:
   `> Source code, full documentation and issues: https://github.com/AceRodnel14/<repo-name>`.
   The GitHub repo has the same name as the GitLab one, under the user `AceRodnel14`.
 - Then a short description, a quick-start compose snippet, the main variables, the
-  port, the `/data` volume, and the tags and architectures (`linux/amd64`, `linux/arm64`).
+  port, the `/data` volume, and the tags (`latest` by default, `vX.Y`, `vX.Y.Z`) and architectures (`linux/amd64`, `linux/arm64`).
 - It is a short version of the README. Keep the two in sync, and keep it well under
   Docker Hub's 25,000-character limit.
 - No AI note (README only) and no real hostnames.

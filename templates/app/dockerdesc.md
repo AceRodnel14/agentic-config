@@ -8,7 +8,7 @@ TODO: one paragraph on what the app does (same as the README).
 ```yaml
 services:
   app:
-    image: <dockerhub-user>/<repo-name>:latest
+    image: eacer/<repo-name>:latest
     restart: unless-stopped
     ports: ["8080:8080"]
     env_file: .env
@@ -16,7 +16,8 @@ services:
 volumes:
   app-data:
 ```
-`docker compose up -d`, then open `http://<host>:8080`. For HTTPS, put a reverse
+Create `.env` from the variables below and edit it (at least `BASE_URL`) before the first
+start, then `docker compose up -d` and open `http://<host>:8080`. For HTTPS, put a reverse
 proxy in front and set `BASE_URL` to the public URL.
 
 ## Configuration
@@ -29,4 +30,4 @@ proxy in front and set `BASE_URL` to the public URL.
 Data lives in `/data`. Health: `/healthz` (liveness), `/readyz` (readiness).
 
 ## Tags
-`latest`, `vX.Y`, `vX.Y.Z`. Platforms: `linux/amd64`, `linux/arm64`.
+`latest` (default, latest stable), `vX.Y`, `vX.Y.Z` (releases). Platforms: `linux/amd64`, `linux/arm64`.

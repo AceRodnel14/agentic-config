@@ -10,10 +10,14 @@ TODO: one paragraph on what the app does.
   on port `8080`; set `BASE_URL` to the public URL.
 
 ### Quick start
+> **Create `.env` from `.env.example` and fill it in before the first start** (at least
+> `BASE_URL`; any secrets are empty in the example and must be set).
+
 ```bash
 mkdir <repo-name> && cd <repo-name>
 curl -fsSLO https://raw.githubusercontent.com/<github-space>/<repo-name>/main/docker-compose.yml
 curl -fsSL -o .env https://raw.githubusercontent.com/<github-space>/<repo-name>/main/.env.example
+# edit .env now: at least BASE_URL
 docker compose pull
 docker compose up -d
 ```
@@ -25,7 +29,7 @@ Open `http://<host>:8080`. Check health with `curl -f http://<host>:8080/healthz
 | `PORT` | `8080` | HTTP listen port inside the container |
 | `BASE_URL` | `http://localhost:8080` | Public URL users see (through the proxy) |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
-| `IMAGE` | `<dockerhub-user>/<repo-name>:latest` | Image (and tag) Compose runs |
+| `IMAGE` | `eacer/<repo-name>:latest` | Image (and tag) Compose runs or builds |
 | `APP_BIND` / `APP_PORT` | `0.0.0.0` / `8080` | Host address and port to publish on |
 
 ### Data and backups
@@ -35,7 +39,8 @@ docker run --rm -v <repo-name>_app-data:/data -v "$PWD":/backup alpine tar czf /
 ```
 
 ### Upgrading
-Images are tagged `latest`, `vX.Y` and `vX.Y.Z`. Pin `IMAGE` to `vX.Y` for patch
+`latest` is the latest stable image and what Compose uses by default. Release tags
+`vX.Y` and `vX.Y.Z` are pushed when a release is tagged: pin `IMAGE` to `vX.Y` for patch
 updates only, then `docker compose pull && docker compose up -d`.
 
 ### Health endpoints

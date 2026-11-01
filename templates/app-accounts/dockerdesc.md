@@ -8,14 +8,15 @@ TODO: one paragraph on what the app does (same as the README).
 ```yaml
 services:
   app:
-    image: <dockerhub-user>/<repo-name>:latest
+    image: eacer/<repo-name>:latest
     restart: unless-stopped
     ports: ["8080:8080"]
+    env_file: .env
     environment:
       DATABASE_URL: postgres://app:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/app?sslmode=disable
     depends_on: [db]
   db:
-    image: postgres:18-alpine
+    image: postgres:18.6-alpine3.24
     restart: unless-stopped
     environment:
       POSTGRES_USER: app
@@ -25,7 +26,8 @@ services:
 volumes:
   pg-data:
 ```
-Set `POSTGRES_PASSWORD` (letters and digits) in `.env`, `docker compose up -d`, then open
+**Before the first start**, create `.env` and set `POSTGRES_PASSWORD` (required; letters and digits) and `BASE_URL`;
+then `docker compose up -d`, then open
 `http://<host>:8080`. The first visitor sets the admin password and gets the **master key
 once**: store it safely. Reset a password with `docker compose exec app /app reset-password`.
 For HTTPS, put a reverse proxy in front and set `BASE_URL` to the public URL.
@@ -42,4 +44,4 @@ For HTTPS, put a reverse proxy in front and set `BASE_URL` to the public URL.
 Data lives in Postgres (`pg-data`). Health: `/healthz` (liveness), `/readyz` (database).
 
 ## Tags
-`latest`, `vX.Y`, `vX.Y.Z`. Platforms: `linux/amd64`, `linux/arm64`.
+`latest` (default, latest stable), `vX.Y`, `vX.Y.Z` (releases). Platforms: `linux/amd64`, `linux/arm64`.

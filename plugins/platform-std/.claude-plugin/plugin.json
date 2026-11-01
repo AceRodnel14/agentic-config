@@ -1,7 +1,7 @@
 {
   "name": "platform-std",
   "displayName": "Platform Standards",
-  "version": "0.3.7",
+  "version": "0.3.10",
   "description": "Shared standards, an orchestrator main session leading a team (reviewer, rnd, qa, rea, backend, frontend, infra), git/MR guard rails and project-context checkpointing",
   "author": {
     "name": "TODO-owner-name"

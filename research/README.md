@@ -12,3 +12,7 @@ Generic knowledge only. Review notes before committing: they must never contain
 secrets, tokens, passwords, usernames, IPs, real account IDs or the user's own domains
 and hostnames (public or private), and project-specific
 findings belong in `context/<repo>.md` instead.
+
+## Index
+
+- [docker-minor-pinning.md](docker-minor-pinning.md) (adopted): pin Docker base images and apk packages to at least the minor version; distroless keeps the rolling tag.

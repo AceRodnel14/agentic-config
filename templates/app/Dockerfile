@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Go backend (templates/app). Backend + frontend: use templates/app-web/Dockerfile. Multi-arch via buildx.
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine3.24 AS build
 ARG TARGETOS TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum* ./

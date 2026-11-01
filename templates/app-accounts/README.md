@@ -8,14 +8,18 @@ TODO: one paragraph on what the app does.
 - Docker with the Compose plugin, on `linux/amd64` or `linux/arm64`.
 - Optional: a reverse proxy in front for HTTPS. The app itself only serves plain HTTP
   on port `8080`; set `BASE_URL` to the public URL.
-- PostgreSQL is part of the Compose stack (`postgres:18-alpine`); no separate setup.
+- PostgreSQL is part of the Compose stack (`postgres:18.6-alpine3.24`); no separate setup.
 
 ### Quick start
+> **Create `.env` from `.env.example` and fill it in before the first start.** Secrets are
+> empty in the example: set `POSTGRES_PASSWORD` (letters and digits; Postgres won't start
+> without it, and it is fixed once the volume exists) and `BASE_URL`.
+
 ```bash
 mkdir <repo-name> && cd <repo-name>
 curl -fsSLO https://raw.githubusercontent.com/<github-space>/<repo-name>/main/docker-compose.yml
 curl -fsSL -o .env https://raw.githubusercontent.com/<github-space>/<repo-name>/main/.env.example
-# edit .env: set POSTGRES_PASSWORD (letters and digits) and BASE_URL
+# edit .env now: set POSTGRES_PASSWORD and BASE_URL
 docker compose pull
 docker compose up -d
 ```
@@ -54,9 +58,9 @@ Compose-only variables (read by `docker-compose.yml`, not by the app):
 | Variable | Default | Description |
 | :- | :- | :- |
 | `POSTGRES_USER` | `app` | Database user |
-| `POSTGRES_PASSWORD` | none (required) | Letters and digits only (it is embedded in `DATABASE_URL`). Set it before the first start: it is fixed once the volume exists |
+| `POSTGRES_PASSWORD` | empty (required) | Letters and digits only (it is embedded in `DATABASE_URL`). Set it before the first start: it is fixed once the volume exists |
 | `POSTGRES_DB` | `app` | Database name |
-| `IMAGE` | `<dockerhub-user>/<repo-name>:latest` | Image (and tag) Compose runs |
+| `IMAGE` | `eacer/<repo-name>:latest` | Image (and tag) Compose runs or builds |
 | `APP_BIND` / `APP_PORT` | `0.0.0.0` / `8080` | Host address and port to publish on |
 
 ### Data and backups
@@ -103,7 +107,8 @@ curl -fsS -X POST http://<host>:8080/api/backup-all \
   peer: behind a reverse proxy every client shares the proxy's address.
 
 ### Upgrading
-Images are tagged `latest`, `vX.Y` and `vX.Y.Z`. Pin `IMAGE` to `vX.Y` for patch
+`latest` is the latest stable image and what Compose uses by default. Release tags
+`vX.Y` and `vX.Y.Z` are pushed when a release is tagged: pin `IMAGE` to `vX.Y` for patch
 updates only, then `docker compose pull && docker compose up -d`.
 
 ### Health endpoints

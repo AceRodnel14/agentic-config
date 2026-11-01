@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.10 - 2026-11-01
+- Images are `eacer/<repo-name>` on Docker Hub with `latest` (latest stable) as the default tag; `vX.Y` / `vX.Y.Z` pin a release, `main` / `main-<...>` follow the default branch. `templates/app` and `templates/app-accounts`: compose `IMAGE` defaults, `.env.example`, README variables tables and "Upgrading" text, `dockerdesc.md` quick start and tags line; template CI comments. The `<dockerhub-user>` placeholder is gone.
+- `apps.md`: new rule for the `eacer/<repo-name>` name and tags; compose's default image is `eacer/<repo-name>:latest` with `build: .`, an optional `.env` and `${VAR:-}` defaults; README and `dockerdesc.md` list `latest` as the default. `gitlab-ci.md`: compose and docs use `latest`; release git tags are only `vX.Y` / `vX.Y.Z`; the default branch pushing `latest`, `main`, `main-<ts>` is a planned gitlab-actions change.
+- License: MIT everywhere. `core.md` "Project boundaries": every repo has an MIT `LICENSE` (`Copyright (c) <year> Ace Rodnel Espanola`); `templates/app/LICENSE` added, `<year>` added to the placeholders in `apps.md`.
+- `.env.example` leaves secrets empty and marked required (app-accounts: `POSTGRES_PASSWORD=`, was `changeme`); the READMEs' Quick start (a highlighted note) and `dockerdesc.md` say to create `.env` from `.env.example` and fill it in before the first start; new `apps.md` rule for both.
+- Root `.gitignore`: `!.env.example` and `!.golangci.yml`, so `templates/app-accounts/.env.example` and `templates/app/.golangci.yml` are now tracked (both were ignored by `.*`).
+- Root `LICENSE` (MIT) for agentic-config.
+- `containers.md`: images are pinned at least to their minor version including the OS variant (`node:24.22-alpine3.24`, `golang:1.26-alpine3.24`, `postgres:18.6-alpine3.24`); distroless keeps its rolling tag; apk packages rely on the pinned Alpine branch (`~=X.Y` only where a lint needs it). Templates (`app`, `app-web` Dockerfiles, `app-accounts` compose, README, `dockerdesc.md`) and `apps.md` follow it. Research note `research/docker-minor-pinning.md`.
+- New research note `research/docker-minor-pinning.md` (proposed): pin Docker dependencies to their minor version (`X.Y-alpine3.24` tags, `alpine:3.24`, fuzzy `apk` constraints, distroless tag vs digest).
+- `templates/app` and `templates/app-accounts` compose: `.env` is optional (`required: false`) and app-accounts uses `${POSTGRES_PASSWORD:-}` instead of `${POSTGRES_PASSWORD:?}`, so `docker compose config` passes in CI without a `.env` (the pattern certifire and jira-workloginator use).
+
 ## 0.3.9 - 2026-10-31
 - agent-watch: the desktop Agents pane's pixel crab is bigger still: 6x8 CSS px per cell (96x80, was 48x30), taller than wide so it spans the row.
 - agent-watch: each Agents pane row has five lines: name/task and elapsed, the progress bar, tools and last tool, model and ctx (plus bg), then the cost estimate on its own line.

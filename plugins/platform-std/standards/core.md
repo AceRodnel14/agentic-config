@@ -104,6 +104,8 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
   They never hold passwords, usernames, secrets, tokens, IPs, account IDs or the user's
   own domains and hostnames (public or private); use placeholders by kind (`<user>`,
   `<domain>`, `<password>`). Vendor and public service names (`gitlab.com`) are fine.
+- Every repo (apps, automations, IaC; all are mirrored to GitHub) has an MIT `LICENSE`
+  at the root: `Copyright (c) <year> Ace Rodnel Espanola`.
 - Repos get no `CLAUDE.md` (don't run `/init`); agentic-config included. An existing one moves into the context
   file the next time we work in that repo, after asking the user (context-checkpoint skill).
 - Ask the user before saving project notes (findings, decisions, context checkpoints),

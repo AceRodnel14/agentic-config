@@ -1,4 +1,4 @@
-# Branches and MRs: lint + tests. Default branch and release tags (latest, vX.Y, vX.Y.Z):
+# Branches and MRs: lint + tests. Default branch (image tags `latest`, `main`) and release tags (vX.Y, vX.Y.Z):
 # test build + smoke run, multi-arch image to Docker Hub, GitHub sync.
 include:
   - project: '$CI_PROJECT_NAMESPACE/gitlab-actions'

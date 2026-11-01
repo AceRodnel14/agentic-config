@@ -53,10 +53,12 @@ stages: [validate, build, sync, cleanup]
   template: the last included `stages:` otherwise replaces the others.
 - Sync: `sync_to_github`, `sync_to_github_remove_sensitive` (stages sync, cleanup).
 - Branch pipelines tag images `<branch>` (plus `<branch>-<yymmddHHMMSS>` on Docker Hub
-  and GHCR); tags `latest`, `vX.Y` or `vX.Y.Z` push that tag.
+  and GHCR); tags `vX.Y` or `vX.Y.Z` push that tag. Compose files and docs use `latest`
+  by default; the default branch is to push `latest`, `main` and `main-<yymmddHHMMSS>`
+  (planned gitlab-actions change, not there yet).
 - Run rules (`jobs/conditions.run.yml`): never for `[SyncWithGitHub` commits (prevents
   a GitLab↔GitHub loop) or `ai/` branches; otherwise any branch and the
-  release tags `latest`, `vX.Y`, `vX.Y.Z` (e.g. `v0.1`, `v0.1.0`). Other tags run nothing;
+  release tags `vX.Y`, `vX.Y.Z` (e.g. `v0.1`, `v0.1.0`). Other tags run nothing;
   use only these when tagging a release.
   Build and sync jobs therefore don't run for AI work until it is merged; the lint
   templates (`jobs/conditions.merge_request.yml`) cover the MR.
