@@ -29,6 +29,8 @@ Central Claude Code plugin marketplace (`agentic-config`) for the user's repos, 
   lint: `uvx ruff check plugins tests`. Template store tests need `TEST_DATABASE_URL`
   (throwaway `postgres:18-alpine`), else they skip.
 - Mod tests: `claude plugin test plugins/<mod>` (agent-watch 7, change-scope 30).
+- Mod UI previews: system Node has no TypeScript support; run a scratch script that imports a
+  mod's `.ts` with `npx -y tsx@4.19.2 <script>.ts` (e.g. to render crab sizes to HTML).
 - Mod API types: written by the plugin-authoring skill; grep its `claude-code.d.ts`. Type-check
   with a current TypeScript (`npx -y -p typescript@5.9.3 tsc`); the system `tsc` is too old.
 - CI (`.gitlab-ci.yml`): gitlab-actions `lint_all` and `sync_to_github_remove_sensitive`.
@@ -84,11 +86,16 @@ after a merge: pull main, `claude plugin marketplace update agentic-config`, the
   short names, live model, context % (subagent model's own window) and an estimated API cost
   from a dated price table (`hooks/pricing.ts`). Savvy Progress / crab-cam were researched and
   not adopted (research/claude-code-progress-mods.md). The band and burn-meter stay untouched.
+- agent-watch layout (0.3.9, user-approved from an HTML preview): crab 6x8 CSS px per cell
+  (96x80, `SCALE_X`/`SCALE_Y` in `hooks/crabs.ts`, `preserveAspectRatio="none"`); five lines
+  per agent row: name + elapsed, progress bar, tools + last tool, model + ctx (+ bg), cost
+  estimate. The header's orchestrator crab stays the same big size (user's choice); `room`
+  reserves ~6 rows for the header and 5 per agent.
 
 ## Current work
-- 0.3.7 open as MR 23: context priority + cross-repo context MRs, app template overlays,
-  rnd on Sonnet, agent-watch pane. Waiting for the user to merge.
-- After merge: check the crabs live in the desktop app and the terminal.
+- 0.3.7, 0.3.8 and 0.3.9 merged (latest: agent-watch bigger crab, five-line rows).
+- Check the 96x80 crab live in the desktop app (non-uniform SVG stretch is confirmed only
+  from the types) and the text crab in the terminal.
 - Open: confirm in a real desktop session that the user's messages arrive with origin
   `composer`/`sdk` (else change-scope trust would never renew).
 - Keep `hooks/pricing.ts` prices current (dated 2026-10-06).

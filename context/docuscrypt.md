@@ -1,5 +1,5 @@
 # docuscrypt
-_Last checkpoint: 2026-11-01_
+_Last checkpoint: 2026-11-02_
 
 ## Purpose
 DocusCrypt: small stateless web app that encrypts and decrypts password-protected documents:
@@ -16,6 +16,7 @@ enter or generate a password, download the result. Legacy `.doc/.xls/.ppt` unsup
 
 ## How to build, test, run
 - Run: `docker compose up -d` (no `.env` needed; optional for `APP_PORT`/`IMAGE`); open :8080.
+- Test in Docker, not host builds (user decision 2026-11-01; the app ships on Docker/k8s).
 - Dev: `docker compose up --build`; `go test ./...`; `go run .` (:8080, `PORT` to change).
 - Checks: `go vet ./...`, `golangci-lint run` (template `.golangci.yml`), `GOARCH=arm64 CGO_ENABLED=0 go build ./...`,
   `hadolint Dockerfile`, `docker build --check .`, `docker compose config -q`.
@@ -43,13 +44,21 @@ CI = gitlab-actions `templates/app.yml` (from 3.0.0; before: build + sync templa
 - PDF: one password used as both open and permissions password. Office Agile integrity enforced.
 - Port moved 8000 -> 8080 (user decision, 3.0.0) to match the other apps; README and dockerdesc
   tell upgraders to map `-p 8000:8080` / `APP_PORT=8000`.
+- Passwords: only US-English keyboard letters, digits and symbols, no spaces, for all file types
+  (user decision 2026-11-01; target is a basic machine without extra fonts). Docs-only limitation
+  (README Usage guide step 3, CHANGELOG 3.0.0, dockerdesc); no validation in code or UI yet, and
+  adding one is a feature that needs the user's yes. The generator (A-Za-z0-9 + `!@#$%^&*()-_=+`)
+  always stays inside the set.
 
 ## Current work
 - MR !2 (`ai/3.0.0`, replaces the closed !1): major release 3.0.0: compose, Self-hosting README,
   dockerdesc.md, `.env.example`, PORT/readyz/healthcheck, app.yml CI, `.golangci.yml`, pinning,
   version in the binary (`var version` in main.go, Dockerfile `ARG VERSION` -> `-X main.version`),
-  new CHANGELOG. QA passed (PDF + docx round trips).
-  Merge only after the gitlab-actions change that pushes `latest` ships; then tag `v3.0` / `v3.0.0`.
+  new CHANGELOG. QA passed (PDF + docx round trips). Regression 2026-11-01 (pdf, docx, xlsx
+  samples; pptx untested): all round trips, wrong-password, tamper and mismatch cases pass.
+  `a815f45` adds the password-character limitation docs.
+  Merge after the gitlab-actions change that pushes `latest` (no Postgres, so gitlab-actions !7
+  doesn't gate it); then tag `v3.0` / `v3.0.0`.
 - Tags so far: `v1`, `v1.20260916`, `v2`, `v2.0`, `v2.20261003` (old date-based scheme, ends with
   3.0.0; Docker Hub also has `main`, `main-<ts>`).
 
@@ -57,3 +66,8 @@ CI = gitlab-actions `templates/app.yml` (from 3.0.0; before: build + sync templa
 - A `PORT` set in `.env` without a matching port mapping makes the app unreachable under compose.
 - `.golangci.yml` (copied from the template) excludes `web`, which doesn't exist here: harmless.
 - Debian 12 distroless is LTS-only; `static-debian13` exists (not switched yet).
+- PDF passwords with a space, `€`, emoji or bidi-mixed text encrypt fine but can't be decrypted:
+  pdfcpu (v0.16.0, R6) PRECIS-checks the password on decrypt only, and `pdfDecrypt` maps that error
+  to HTTP 500. Known and documented as a limitation, not fixed (see Decisions).
+- The extension check only enforces the family (Office vs PDF): an encrypted `.docx` renamed to
+  `.xlsx` decrypts and downloads with the wrong extension. Low priority.

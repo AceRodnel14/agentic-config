@@ -1,5 +1,5 @@
 # passman
-_Last checkpoint: 2026-11-01_
+_Last checkpoint: 2026-11-02_
 
 ## Purpose
 Small self-hosted password manager (replacing Nextcloud Passwords): nested folders, click-to-copy,
@@ -16,8 +16,11 @@ per-account appearance (light/dark/auto + accent hue). Never contacts the intern
 - Postgres 18 (`postgres:18.6-alpine3.24` in compose); tables created at startup.
 
 ## How to build, test, run
-- Run: `cp .env.example .env`, set `POSTGRES_PASSWORD` (letters/digits; empty in the example,
-  required), `docker compose up -d`. First visit: admin setup, master key shown once.
+- Run: `cp .env.example .env`, set `POSTGRES_PASSWORD` (letters/digits; empty in the example;
+  compose stops with `set POSTGRES_PASSWORD` when blank or unset), `docker compose up -d`. First visit: admin setup, master key shown once.
+- Test in Docker, not host builds (user decision): Go in `golang:1.26-alpine3.24`, web in
+  `node:22.23-alpine3.24`, golangci-lint image `v2.12.0` (v2.6.2 fails on Go 1.26; CI uses v2.15.0).
+  QA ran the stack on an `internal: true` network to prove no runtime egress.
 - Go: needs `web/dist` (build the web or `mkdir -p web/dist && touch web/dist/index.html`);
   `go vet ./...`, `go test .`, `golangci-lint run .`, `GOARCH=arm64 CGO_ENABLED=0 go build ./...`.
 - Web: `npm --prefix web ci`, `run lint` (ESLint flat config), `run typecheck` (svelte-check),
@@ -31,6 +34,8 @@ for HTTPS with `SECURE_COOKIE=true`. GitLab repo on gitlab.com mirrored to the G
 apps.md; CI = gitlab-actions `templates/app.yml` (smoke run on from 1.0.0).
 
 ## Conventions
+- Compose: `${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}` (apps.md exception); other vars `${VAR:-}`.
+- Startup log: `passman <version> listening on <addr> (sessions last <ttl>)` (`main.go:178`).
 - Version branches `ai/X.Y.Z`; version in `main.go`, Dockerfile `ARG VERSION`, `CHANGELOG.md`.
 - Env: `DATABASE_URL`, `LISTEN_ADDR`, `SESSION_MAX_AGE`, `SECURE_COOKIE`, `BACKUP_ALL_ALLOWED_IPS`;
   compose `POSTGRES_*`, `IMAGE`, `APP_BIND`, `APP_PORT`.
@@ -52,14 +57,18 @@ apps.md; CI = gitlab-actions `templates/app.yml` (smoke run on from 1.0.0).
 - MR !5 (`ai/1.0.0`, replaces the closed !3, which already held the former !4): major release
   1.0.0 (was going to be 0.2.2): compose, app.yml CI, docs, light default theme, AA link colour,
   minor-pinned images, empty secrets in `.env.example`, MIT LICENSE, DB retry, `/readyz`, 503
-  handling, graceful shutdown. QA passed.
-  Merge only after the gitlab-actions change that pushes `latest` ships; then tag `v1.0` / `v1.0.0`.
+  handling, graceful shutdown, POSTGRES_PASSWORD guard (`7874cf2`), version in the startup log
+  (`c60239e`). Regression 2026-11-02 in Docker: every area passed (vault, generator, shields, JSON
+  and AES-zip backups, IP allow-list, reset CLI, AA contrast, Playwright UI, no egress).
+  Merge after gitlab-actions !7 and the gitlab-actions change that pushes `latest`; then tag
+  `v1.0` / `v1.0.0`.
 - Released so far: tags `v0.1`, `v0.2` (code 0.2.1).
 - Open (not planned): npm audit advisories in dev-only tooling (eslint/minimatch, deepmerge);
   if the DB drops while the page is in use, later actions show an error until reload.
 
 ## Gotchas
-- Postgres 18 refuses a blank `POSTGRES_PASSWORD`; set it before the first start (fixed once the volume exists).
+- `POSTGRES_PASSWORD` is fixed once the `pg-data` volume exists; compose refuses a blank one.
+- `-race` can't run in the alpine Go image (no cgo).
 - `go test ./...` and plain `golangci-lint run` locally walk `web/node_modules` (flatted's Go file); use `.` / `./*.go`.
 - `context.DeadlineExceeded` maps to 503, so a timed-out slow query also answers 503.
 - Node 22 reaches end of life April 2027 (build stage only).
