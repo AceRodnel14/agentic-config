@@ -1,8 +1,11 @@
 # Changelog
 
+## 0.3.12 - 2026-11-01
+- `templates/app-accounts/.env.example`: the `POSTGRES_PASSWORD` comment says Compose refuses to start without it (was "Postgres won't start"), matching the 0.3.11 compose guard.
+
 ## 0.3.11 - 2026-11-01
 - `apps.md`: `POSTGRES_PASSWORD` is the one exception to `${VAR:-}`: compose uses `${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}` so it stops with a clear message instead of starting a database that refuses a blank password (reverses the 0.3.10 `${POSTGRES_PASSWORD:-}` choice); CI's compose check supplies a dummy value through gitlab-actions `.docker_validate_compose_file`. The fresh-clone rule notes `.env` with `POSTGRES_PASSWORD` for apps with Postgres.
-- `templates/app-accounts`: compose uses the `POSTGRES_PASSWORD` guard (matching its `dockerdesc.md`); README Quick start says Compose refuses to start without it.
+- `templates/app-accounts`: compose uses the `POSTGRES_PASSWORD` guard (matching its `dockerdesc.md`); README Quick start and `.env.example` say Compose refuses to start without it.
 
 ## 0.3.10 - 2026-11-01
 - Images are `eacer/<repo-name>` on Docker Hub with `latest` (latest stable) as the default tag; `vX.Y` / `vX.Y.Z` pin a release, `main` / `main-<...>` follow the default branch. `templates/app` and `templates/app-accounts`: compose `IMAGE` defaults, `.env.example`, README variables tables and "Upgrading" text, `dockerdesc.md` quick start and tags line; template CI comments. The `<dockerhub-user>` placeholder is gone.
