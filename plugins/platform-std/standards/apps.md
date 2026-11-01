@@ -44,13 +44,18 @@ keeps every combination compiling.
 ## Always containerized
 - Ships as a multi-arch image (see containers.md) built from the repo's `Dockerfile`.
 - `docker-compose.yml` at the root runs the app plus only what it actually needs (core.md
-  "Keep it simple") with named volumes; `docker compose up --build` must work from a fresh clone.
+  "Keep it simple") with named volumes; `docker compose up --build` must work from a fresh clone
+  (apps with Postgres: after creating `.env` with `POSTGRES_PASSWORD`).
   Its healthcheck block stays commented out. No proxy (Traefik) override: app + proxy is a separate topic.
 - Images are published to Docker Hub as `eacer/<repo-name>`. `latest` is the default tag
   (latest stable); `vX.Y` and `vX.Y.Z` pin a release; `main` and `main-<...>` follow the default branch.
 - Compose's default image is `eacer/<repo-name>:latest` with
   `build: .`; `.env` is optional (`required: false`) and variables use `${VAR:-}`, not `${VAR:?}`,
-  so CI's `docker compose config` passes without a `.env`.
+  so CI's `docker compose config` passes without a `.env`. The exception is `POSTGRES_PASSWORD`:
+  every compose file of the app (and `dockerdesc.md`) uses `${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}`,
+  so compose stops with a clear message instead of starting a database that refuses a blank password.
+  CI's compose check supplies a dummy value (gitlab-actions `.docker_validate_compose_file`); never
+  put a real one in `.gitlab-ci.yml`.
 
 ## Plain HTTP behind a reverse proxy
 - The app serves plain HTTP on `0.0.0.0:${PORT}` (default `8080`) and never terminates

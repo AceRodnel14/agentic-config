@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.11 - 2026-11-01
+- `apps.md`: `POSTGRES_PASSWORD` is the one exception to `${VAR:-}`: compose uses `${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}` so it stops with a clear message instead of starting a database that refuses a blank password (reverses the 0.3.10 `${POSTGRES_PASSWORD:-}` choice); CI's compose check supplies a dummy value through gitlab-actions `.docker_validate_compose_file`. The fresh-clone rule notes `.env` with `POSTGRES_PASSWORD` for apps with Postgres.
+- `templates/app-accounts`: compose uses the `POSTGRES_PASSWORD` guard (matching its `dockerdesc.md`); README Quick start says Compose refuses to start without it.
+
 ## 0.3.10 - 2026-11-01
 - Images are `eacer/<repo-name>` on Docker Hub with `latest` (latest stable) as the default tag; `vX.Y` / `vX.Y.Z` pin a release, `main` / `main-<...>` follow the default branch. `templates/app` and `templates/app-accounts`: compose `IMAGE` defaults, `.env.example`, README variables tables and "Upgrading" text, `dockerdesc.md` quick start and tags line; template CI comments. The `<dockerhub-user>` placeholder is gone.
 - `apps.md`: new rule for the `eacer/<repo-name>` name and tags; compose's default image is `eacer/<repo-name>:latest` with `build: .`, an optional `.env` and `${VAR:-}` defaults; README and `dockerdesc.md` list `latest` as the default. `gitlab-ci.md`: compose and docs use `latest`; release git tags are only `vX.Y` / `vX.Y.Z`; the default branch pushing `latest`, `main`, `main-<ts>` is a planned gitlab-actions change.

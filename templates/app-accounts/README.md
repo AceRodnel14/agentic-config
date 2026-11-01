@@ -12,7 +12,7 @@ TODO: one paragraph on what the app does.
 
 ### Quick start
 > **Create `.env` from `.env.example` and fill it in before the first start.** Secrets are
-> empty in the example: set `POSTGRES_PASSWORD` (letters and digits; Postgres won't start
+> empty in the example: set `POSTGRES_PASSWORD` (letters and digits; Compose refuses to start
 > without it, and it is fixed once the volume exists) and `BASE_URL`.
 
 ```bash
