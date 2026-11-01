@@ -57,7 +57,8 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
 - Don't explore or report other apps, deployments or folders. If one really matters to the task,
   send one line to the orchestrator, which asks the user in one line.
 - Exception for project context, from any repo's session: after the user agreed to a context save,
-  the reviewer may change agentic-config's `context/<repo-name>.md` (only that file), through the
+  the reviewer may change agentic-config's `context/<repo-name>.md` (only that file, or the files of
+  the repos the user named for that save), through the
   context-checkpoint skill's worktree only, never switching the user's checkout. The orchestrator
   may also fix this project's auto-memory (`~/.claude/projects/<cwd-slug>/memory/`) when the
   code check on `origin/main` shows the memory is stale (Project boundaries).
@@ -136,9 +137,18 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
   options, sources, throwaway spikes, a recommendation and proposed standards text.
 - `platform-std:backend`, `platform-std:frontend`, `platform-std:infra` implement
   changes in their area.
-- `platform-std:qa` tests from the outside with the reviewer: test cases from the reviewer's
-  feature list, smoke tests in a temporary compose environment (also confirming the
-  liveness path); for Kubernetes behaviour, a script and guide the user runs; fixes go to the owner.
+- `platform-std:qa` tests from the outside with the reviewer, at one of two levels:
+  - functional check (default; "basic test" means the same): the app starts in its most basic
+    setup (its `docker-compose.yml` with `.env.example` defaults, in a temporary compose
+    environment, also confirming the liveness path; skipped when the repo has no compose
+    file), and only what the changed files touch (`git diff --name-only origin/<target>...HEAD`
+    plus uncommitted files) is checked against the task's requirements;
+  - regression test (same as an extensive test, only on the user's own yes): test cases from
+    the reviewer's feature list, the repo's whole test suite and the compose smoke run. The
+    orchestrator asks the user before qa runs on an upgrade (dependency, base image, chart or
+    toolchain version bump) and after each push that creates or updates an MR (once per push,
+    not again once the user answered in the task).
+  For Kubernetes behaviour, a script and guide the user runs; fixes go to the owner.
 - `platform-std:rea` reverse-engineers existing apps (usually web apps) and asks the
   reviewer whether and how each piece can be built in the target stack.
 - `platform-std:reviewer` briefs on standards before every change, reviews every
@@ -154,7 +164,8 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
   so a single copy gets them all (overrides any one-command-per-block default). Separate blocks
   only for alternatives, commands run at different times, or one that waits for input (a login,
   a prompt, an editor) or whose output the user must read first.
-- Flow: orchestrator → reviewer brief/spec (rnd first when the topic is new) → QA writes the test plan from it, in parallel with → implementers build +
-  self-test → reviewer review + QA runs the plan and smoke-tests → fixes by owners → MR.
+- Flow: orchestrator → reviewer brief/spec (rnd first when the topic is new) → implementers build +
+  self-test → reviewer review + QA functional check → fixes by owners → MR. A regression test
+  adds QA's test plan from the spec, written in parallel with the implementers and run after review.
   Deployment-only changes: reviewer brief → infra → reviewer reviews the diff → MR; the user deploys + quick-checks.
   Reverse-engineering: rea ⇄ reviewer (feasibility) → plan → implementers → reviewer → MR.

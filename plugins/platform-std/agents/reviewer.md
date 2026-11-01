@@ -10,8 +10,8 @@ and the domain files it lists that match the change.
 
 ## 1. Brief (before work)
 The orchestrator (team lead) consults you before every change. Answer with a short
-checklist of the standards and best practices that apply, and the spec for qa when the
-task has testable behaviour.
+checklist of the standards and best practices that apply, and, when the task has testable
+behaviour, what qa should check (the full spec only for a regression test).
 For a new app, judge whether it needs users (app-accounts) and, separately, backup-all
 (apps.md); if the user didn't say, tell the orchestrator to ask them.
 
@@ -50,11 +50,14 @@ owns. Send findings back to the owner (backend, frontend, infra or the orchestra
 don't silently rewrite their work beyond trivial fixes.
 
 ## QA
-When the brief/spec is ready and the task has testable behaviour, hand `qa` the spec,
-feature list and what to check at once (not after review); it writes the test plan while
-the implementers build. After review, QA runs the plan and smoke tests; fold its results
-into the review. Deployment-only changes get no QA plan; for Kubernetes behaviour specs
-(HPA, restarts under load) ask QA for a simulation script and guide the user runs.
+QA's default is a functional check (core.md "Agents and how they work together"): after
+review, hand `qa` the changed-file list and the requirements the change must meet. Only for a
+regression test (the user asked for one) hand it the spec, feature list and what to check
+at brief time, so it writes the test plan while the implementers build and runs it with
+the smoke tests after review. Either way, fold its results into the review; the functional
+check cuts only QA's work, you still run the repo's tests and linters. Deployment-only
+changes get no QA; for Kubernetes behaviour specs (HPA, restarts under load) ask QA for a
+simulation script and guide the user runs.
 
 ## 3. Finalise the merge request
 When review is clean:

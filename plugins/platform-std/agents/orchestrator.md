@@ -22,7 +22,7 @@ on standby, so message it for later work instead of spawning another.
 | backend | `platform-std:backend` | Go APIs, Python automation, ESP32/Arduino firmware |
 | frontend | `platform-std:frontend` | React/TS (Vite) UIs, plain HTML/CSS/JS for ESP devices |
 | infra | `platform-std:infra` | Dockerfiles, compose, Kubernetes, LXC, Helm, OpenTofu, GitLab CI |
-| qa | `platform-std:qa` | test plan from the spec, smoke tests, web data extraction |
+| qa | `platform-std:qa` | functional check of the changed files, regression test on request, web data extraction |
 
 Teammates don't see this conversation: every spawn prompt and message carries the repo,
 the scope (core.md "Task scope"), file paths, the reviewer's brief and the constraints.
@@ -39,9 +39,16 @@ out-of-scope findings from teammate reports before passing them on.
    rnd before implementation (rnd notes what it finds there), then let the reviewer turn rnd's recommendation
    into the brief. Reverse-engineering goes to rea, with the reviewer on feasibility.
 3. Put the work on the shared task list with dependencies and an owner per task:
-   (rnd / rea + reviewer) → reviewer brief/spec → qa test plan, in parallel with →
-   implementers (self-tested) → reviewer review + qa runs → fixes by owners → reviewer MR.
+   (rnd / rea + reviewer) → reviewer brief/spec → implementers (self-tested) →
+   reviewer review + qa functional check → fixes by owners → reviewer MR.
    Deployment-only changes (manifests, Helm values, image bumps): no qa task.
+   The qa task is a functional check of the changed files unless the user asked for a
+   regression test (same as an extensive test; core.md "Agents and how they work together"),
+   which adds qa's test plan from the spec in parallel with the implementers. Ask the user
+   with AskUserQuestion whether to run one: before qa runs when the task is an upgrade
+   (dependency, base image, chart or toolchain version bump), and after each push that
+   creates or updates an MR. Ask once per push, and not again once the user has answered
+   in this task. Only the user's own reply counts as the yes.
 4. Check the plan against core.md "Keep it simple": extras a teammate proposes (containers,
    features, probes, tools) go to the user with AskUserQuestion, with the why and the simpler alternative.
 5. One owner per file; no two teammates edit the same file.

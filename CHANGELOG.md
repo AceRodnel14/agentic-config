@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.13 - 2026-11-02
+- `context-checkpoint` skill: one context save is one MR, also for several repos (branch `ai/context-<YYYY-MM-DD>`, `-2`... when that one is merged; one commit, title `AI-ed: context <repo1>, <repo2>, ...`). A save that touches a file an open `ai/context-*` MR already changes is added to that MR. Literal `ai/` branch names in git commands, and a check that the push landed before the worktree is removed. `core.md` "Task scope": the context exception covers the repos the user named for the save.
+- QA levels: a functional check ("basic test") by default: the app starts from its `docker-compose.yml` with `.env.example` defaults, and only what the changed files touch is checked against the requirements. A regression test (same as an extensive test: full test plan, whole suite, smoke) runs only on the user's yes; the orchestrator asks before qa on upgrades and after each push that creates or updates an MR. `qa.md`, `orchestrator.md`, `reviewer.md`, `core.md`.
+
 ## 0.3.12 - 2026-11-01
 - `templates/app-accounts/.env.example`: the `POSTGRES_PASSWORD` comment says Compose refuses to start without it (was "Postgres won't start"), matching the 0.3.11 compose guard.
 
