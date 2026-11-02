@@ -2,16 +2,27 @@
 _Last checkpoint: 2026-11-02_
 
 ## Purpose
-Small web app that shows the hours someone logged in Jira Cloud, one week at a time: a
-Monday-to-Sunday bar chart (hover splits a day into per-ticket segments), a console-style fetch
-log, and a day-by-day worklog list. The worklog author can differ from the API user (the API email
-and token only authenticate). Times shown in a chosen IANA timezone.
+Small web app that shows the hours logged in Jira Cloud. `/` (one author): a fetch progress page
+with the log, then a Monday-to-Sunday bar chart (hover splits a day into coloured per-ticket
+segments, a small date + day-total popup, and the day list scrolls to that day with matching
+colours), the fetch log below, and a day list (one line per ticket per day: `hours KEY title`).
+`/multiple` (up to 50 authors, Menu link): progress page, then one collapsible section per author
+with an always-visible hours bar (worked vs Mon-Fri x 8 h; green, amber <50%, red excess drawn over
+the green bar >100%), a per-month line chart with Prev/Next (expanded), a task column following the
+last expanded author and month, expand/collapse all, sort by %, Export PDF (`window.print()`).
+The worklog author can differ from the API user (the API email and token only authenticate).
+Times shown in a chosen IANA timezone.
 
 ## Stack and layout
 - Go 1.26, stdlib HTTP; React + Vite UI in `web/`, built into `web/dist` and embedded (`cmd/app/web.go`).
 - `cmd/app/`: `main.go` (server, `healthcheck` subcommand :32/:104, background `pg.Connect` :55).
-- `internal/server/` (routes, auth, limiter, handlers; `/readyz` server.go:81), `internal/jira/`
-  (client + paged worklog fetch), `internal/settings/`, `internal/store/` (`json.go`, `postgres.go`).
+- `internal/server/` (routes server.go:80-94, auth, limiter, handlers; `POST /api/worklogs` and
+  `POST /api/worklogs/multi`; `/multiple` served by the `spa()` fallback), `internal/jira/`
+  (client with 429/503 retry + `onRetry` hook, `fetch.go` one pipeline for both endpoints),
+  `internal/settings/` (`Users`, `NormaliseUsers`, `MaxUsers = 50`), `internal/store/` (`json.go`, `postgres.go`).
+- Web: `App.tsx` routes on `window.location.pathname` (no router); `Workspace.tsx` (/),
+  `MultiWorkspace.tsx` + `MultiDashboard.tsx` + `lib/multi.ts` (/multiple), `Transition.tsx`
+  (progress page), `ChipInput.tsx` (user list), `WeekChart.tsx`, `DayList.tsx`, `Console.tsx`.
 - Two compose files: `docker-compose.yml` (json storage, `/data` volume) and
   `docker-compose.db.yml` (app + `postgres:18.6-alpine3.24`, `STORAGE=postgres`).
 
@@ -47,20 +58,41 @@ CI = gitlab-actions `templates/app.yml`.
   version bumped in main.go `var version` and Dockerfile `ARG VERSION` together.
 
 ## Decisions and rationale
-- Settings (site, emails, API token, timezone) stored plain text in `/data/config.json` or
-  Postgres; the token is returned to the browser masked, so `LOGIN_PASS` must be set when shared.
+- /multiple has no "Same as user"; its API email is its own required field (prefill: stored api_email,
+  else the `/` author when same_as_user). Saving keeps same_as_user true only when it was true, the
+  `/` author is set and equals the API email (`lib/multi.ts` `multiSettingsToSave`): `Validate()`
+  rejects same_as_user with an empty user and overwrites api_email with user.
+- Settings (site, author, `users` list, API email, API token, timezone; never the date range) are one
+  JSON document in `/data/config.json` or one Postgres jsonb row (no schema change for `users`).
+  Stored plain text; `GET /api/settings` returns the token IN FULL (the form only hides it behind a
+  reveal button), so `LOGIN_PASS` must be set when shared.
+- /multiple fetch (user asked for it instead of per-user calls): each email resolved once, ONE
+  paginated search `worklogAuthor in (...)` + widened worklogDate range, each issue's worklogs fetched
+  once and split by author. Cap 50 users: the JQL stays in a GET URL, worst case ~7 KB (<8 KB;
+  `TestSearchURLStaysUnder8KB`). Raising it means switching to `POST /rest/api/3/search/jql`.
+- Stream (NDJSON): `author` (omitempty) on user/issue/error/done; shared log/issues/retry lines have
+  none; multi ends with `all_done`. Unresolved email -> that author's error section, others go on;
+  401/403, search or other lookup failure -> run-level fatal, no `all_done`. Single endpoint output
+  unchanged apart from retry lines (golden test). Retries 3x, Retry-After, 30 s cap; UI shows amber "Retry:".
+- Expected hours = Mon-Fri x 8 (no holiday calendar); weekend hours count (overtime).
 - Only `https://*.atlassian.net` sites accepted, so the server can't be used to call arbitrary hosts.
 - JSON storage default (no DB needed); Postgres optional via the second compose file.
 
 ## Current work
 - MR !4 (`ai/1.0.0`, replaces the closed !3): major release 1.0.0: minor-pinned images, `.env`
   rules, MIT LICENSE, docs say `latest`, version in the binary (`var version` in cmd/app/main.go,
-  Dockerfile `ARG VERSION` -> `-X main.version`, logged on "listening"), new CHANGELOG.
-  Also the POSTGRES_PASSWORD guard (`f74689b`). Regression 2026-11-01 in Docker (unit + web tests,
-  both storage modes, login, fetch against a stub Jira incl. paging and errors, Playwright UI): clean.
+  Dockerfile `ARG VERSION` -> `-X main.version`), CHANGELOG, POSTGRES_PASSWORD guard (`f74689b`),
+  clock logo (`0228981`), multi-user page + progress page + hover/task-line changes (`32a06af`),
+  always-visible hours bar with overlaid excess (`2e34baa`). `/multiple` keeps the saved
+  "Same as user" unless its API email differs from the `/` author (`e745c5c`). No version bump for the /multiple work
+  (folded into the unreleased 1.0.0 entry). Reviewed; QA functional checks passed (compose + TLS stub
+  Jira, both storage modes, Playwright incl. print/dark/390px); user declined a regression run.
   Merge after gitlab-actions !7 and the gitlab-actions change that pushes `latest`; then tag
   `v1.0` / `v1.0.0`.
 - Released so far: tag `v0.1` only.
+- Not built (proposed):
+  arrow-key navigation on the /multiple line chart, team summary row, CSV export, "needs attention"
+  filter, user search.
 
 ## Gotchas
 - `STORAGE=json` needs a writable `/data` (path fixed); on a dev machine use compose instead of `go run`.
@@ -69,3 +101,6 @@ CI = gitlab-actions `templates/app.yml`.
 - Jira's own `errorMessages` are passed to the UI (truncated to 300 chars) by design.
 - `-race` can't run in the alpine Go image (no cgo).
 - Debian 12 distroless is LTS-only; `static-debian13` exists (not switched yet).
+- QA builds tag the local `<hub-user>/jira-workloginator:latest` from the working tree; `docker compose pull` restores it.
+- The Fetch transition only leaves for the dashboard after `done`/`all_done`; a run-level fatal stays
+  on the progress page with Back.

@@ -4,7 +4,9 @@ _Last checkpoint: 2026-11-02_
 ## Purpose
 Small self-hosted password manager (replacing Nextcloud Passwords): nested folders, click-to-copy,
 passphrase generator, password health shields, custom fields, JSON / AES-zip backup and restore,
-per-account appearance (light/dark/auto + accent hue). Never contacts the internet at runtime.
+per-account appearance (light/dark/auto + accent hue). Restore takes a picked or drag-and-dropped
+`.json` / `.zip` backup (`web/src/pages/Backup.svelte`; other files show an error, a file dropped
+elsewhere on the page is ignored). Never contacts the internet at runtime.
 
 ## Stack and layout
 - Go 1.26 (flat `package main` at the root: `main.go`, `server.go`, `db.go`, `auth.go`, `vault.go`,
@@ -58,7 +60,7 @@ apps.md; CI = gitlab-actions `templates/app.yml` (smoke run on from 1.0.0).
   1.0.0 (was going to be 0.2.2): compose, app.yml CI, docs, light default theme, AA link colour,
   minor-pinned images, empty secrets in `.env.example`, MIT LICENSE, DB retry, `/readyz`, 503
   handling, graceful shutdown, POSTGRES_PASSWORD guard (`7874cf2`), version in the startup log
-  (`c60239e`). Regression 2026-11-02 in Docker: every area passed (vault, generator, shields, JSON
+  (`c60239e`), drag-and-drop restore (`4dfb430`). Regression 2026-11-02 in Docker: every area passed (vault, generator, shields, JSON
   and AES-zip backups, IP allow-list, reset CLI, AA contrast, Playwright UI, no egress).
   Merge after gitlab-actions !7 and the gitlab-actions change that pushes `latest`; then tag
   `v1.0` / `v1.0.0`.

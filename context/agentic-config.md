@@ -1,5 +1,5 @@
 # agentic-config
-_Last checkpoint: 2026-10-31_
+_Last checkpoint: 2026-11-02_
 
 ## Purpose
 Central Claude Code plugin marketplace (`agentic-config`) for the user's repos, plus
@@ -47,14 +47,20 @@ after a merge: pull main, `claude plugin marketplace update agentic-config`, the
 - Ship via the `release` skill: branch `ai/<version>`, CHANGELOG section per version,
   `AI-ed: ` commits and MR title, MR via push options. Never push to main or merge.
 - An unmerged `ai/<version>` branch takes further changes into its open MR (same version).
-- Context MRs: `ai/context-<repo>` from a git worktree in the scratchpad (never the user's
-  checkout, no temp clones), allowed from any repo's session after the user agrees; no
-  CHANGELOG, no version bump.
+- Context MRs: one save = one MR, `ai/context-<repo>` (several repos: `ai/context-<YYYY-MM-DD>`),
+  from a git worktree in the scratchpad (never the user's checkout, no temp clones), allowed
+  from any repo's session after the user agrees; a save touching a file an open
+  `ai/context-*` MR already changes joins that MR; no CHANGELOG, no version bump.
 - Plugin `version` = repo version on release.
 - Team flow: orchestrator plans; reviewer briefs, reviews everything and finalises MRs;
   orchestrator does ownerless work (this repo's plugins, mods, skills, docs).
 - Agent models: backend, frontend, infra, qa, rnd on Sonnet; orchestrator, reviewer, rea on Opus.
 - Commands for the user: one `bash` block, one command per line, no `&&`.
+- QA levels (0.3.13): default functional check ("basic test"): the app starts from its
+  `docker-compose.yml` with `.env.example` defaults, and only what the changed files touch is
+  checked against the requirements. Regression test = extensive test (full plan, whole suite,
+  smoke) only on the user's yes; the orchestrator asks after each MR push and before qa on
+  upgrades. Deployment-only changes get no QA.
 
 ## Decisions and rationale
 - Plugin CLAUDE.md isn't loaded, so standards are injected by a SessionStart hook.
@@ -93,7 +99,8 @@ after a merge: pull main, `claude plugin marketplace update agentic-config`, the
   reserves ~6 rows for the header and 5 per agent.
 
 ## Current work
-- 0.3.7, 0.3.8 and 0.3.9 merged (latest: agent-watch bigger crab, five-line rows).
+- Up to 0.3.13 merged (latest: QA levels to cut credit use on small changes; one context MR
+  per multi-repo save).
 - Check the 96x80 crab live in the desktop app (non-uniform SVG stretch is confirmed only
   from the types) and the text crab in the terminal.
 - Open: confirm in a real desktop session that the user's messages arrive with origin
