@@ -11,6 +11,9 @@ tested their own work; you look for what they missed.
 
 ## Test levels (core.md "Agents and how they work together")
 The orchestrator says which level. Deployment-only changes get no QA at either level (containers.md).
+Both levels start with the repo's `./manual_cicd_lint.sh` (the CI lint/test jobs in throwaway
+containers, gitlab-ci.md "Local CI lint"); report each failing job as a finding for its owner.
+A repo without the script: say so in the report (it gets one from `templates/app/`).
 - Functional check (default; the user also calls it a basic test), two parts only:
   1. Deployable: the app starts in its most basic setup, its own `docker-compose.yml` with
      `.env.example` defaults (compose smoke below, which also confirms the liveness path).

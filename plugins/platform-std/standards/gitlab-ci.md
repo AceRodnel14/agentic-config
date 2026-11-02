@@ -34,6 +34,17 @@ stages: [validate, build, sync, cleanup]
   shellcheck, yamllint, kubeconform (infra), OpenTofu fmt/validate, gitleaks, Claude
   plugin validate. Knobs: `RUFF_FORMAT`, `GO_PREPARE`, `HADOLINT_THRESHOLD`,
   `KUBECONFORM_IGNORE`. Make code pass them locally before pushing.
+- Local CI lint: every app repo has an executable `manual_cicd_lint.sh` at its root (from
+  `templates/app/`). It runs the lint/test jobs `templates/app.yml` includes, plus
+  `docker build --check` and `docker compose config`, each in a throwaway container with the
+  exact CI image and script, on the files a CI checkout would see (`git ls-files -co
+  --exclude-standard`, uncommitted work included), reading the repo's `.gitlab-ci.yml` knobs.
+  Files are piped in, never mounted, and nothing is cached; the docker build/compose checks
+  use the host docker on a temporary copy, removed on exit. It leaves nothing behind. `--list`, `--only`, `--skip`;
+  exit 1 when a job fails. Run it before every push to an MR; a failure is fixed, never
+  skipped. Its header names the gitlab-actions commit it mirrors: a change to gitlab-actions
+  `jobs/lint.yml` or `templates/app.yml` comes with an update of the template here, and each
+  repo's copy is refreshed the next time that repo is worked on.
 - gitleaks loads a repo `.gitleaks.toml` (extend defaults, allowlist paths); without
   one it skips only `.substitute`. `lint_infra` scans only when the repo has that file,
   allowlisting its GitLab-only paths (`secrets/`, `ssl/`, ...). Never allowlist all

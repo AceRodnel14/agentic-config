@@ -18,6 +18,9 @@ elsewhere on the page is ignored). Never contacts the internet at runtime.
 - Postgres 18 (`postgres:18.6-alpine3.24` in compose); tables created at startup.
 
 ## How to build, test, run
+- CI lint locally: `./manual_cicd_lint.sh` (gitlab-ci.md "Local CI lint"; mirrors gitlab-actions `81e7cd1`)
+  runs every CI lint/test job plus `docker build --check` and `docker compose config` in throwaway
+  containers; `--list`, `--only`, `--skip`. Run before every push; QA runs it first.
 - Run: `cp .env.example .env`, set `POSTGRES_PASSWORD` (letters/digits; empty in the example;
   compose stops with `set POSTGRES_PASSWORD` when blank or unset), `docker compose up -d`. First visit: admin setup, master key shown once.
 - Test in Docker, not host builds (user decision): Go in `golang:1.26-alpine3.24`, web in
@@ -60,7 +63,8 @@ apps.md; CI = gitlab-actions `templates/app.yml` (smoke run on from 1.0.0).
   1.0.0 (was going to be 0.2.2): compose, app.yml CI, docs, light default theme, AA link colour,
   minor-pinned images, empty secrets in `.env.example`, MIT LICENSE, DB retry, `/readyz`, 503
   handling, graceful shutdown, POSTGRES_PASSWORD guard (`7874cf2`), version in the startup log
-  (`c60239e`), drag-and-drop restore (`4dfb430`). Regression 2026-11-02 in Docker: every area passed (vault, generator, shields, JSON
+  (`c60239e`), drag-and-drop restore (`4dfb430`), `manual_cicd_lint.sh` (`20fd9b2`; no
+  `.dockerignore` line: the Dockerfile copies only `*.go`, `web/`, go.mod/go.sum). Regression 2026-11-02 in Docker: every area passed (vault, generator, shields, JSON
   and AES-zip backups, IP allow-list, reset CLI, AA contrast, Playwright UI, no egress).
   Merge after gitlab-actions !7 and the gitlab-actions change that pushes `latest`; then tag
   `v1.0` / `v1.0.0`.

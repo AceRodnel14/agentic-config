@@ -16,6 +16,9 @@ enter or generate a password, download the result. Legacy `.doc/.xls/.ppt` unsup
   pdfcpu), `internal/passwords/` (crypto/rand generator).
 
 ## How to build, test, run
+- CI lint locally: `./manual_cicd_lint.sh` (gitlab-ci.md "Local CI lint"; mirrors gitlab-actions `81e7cd1`)
+  runs every CI lint/test job plus `docker build --check` and `docker compose config` in throwaway
+  containers; `--list`, `--only`, `--skip`. Run before every push; QA runs it first.
 - Run: `docker compose up -d` (no `.env` needed; optional for `APP_PORT`/`IMAGE`); open :8080.
 - Test in Docker, not host builds (user decision 2026-11-01; the app ships on Docker/k8s).
 - Dev: `docker compose up --build`; `go test ./...`; `go run .` (:8080, `PORT` to change).
@@ -54,17 +57,10 @@ CI = gitlab-actions `templates/app.yml` (from 3.0.0; before: build + sync templa
   always stays inside the set.
 
 ## Current work
-- MR !2 (`ai/3.0.0`, replaces the closed !1): major release 3.0.0: compose, Self-hosting README,
-  dockerdesc.md, `.env.example`, PORT/readyz/healthcheck, app.yml CI, `.golangci.yml`, pinning,
-  version in the binary (`var version` in main.go, Dockerfile `ARG VERSION` -> `-X main.version`),
-  new CHANGELOG. QA passed (PDF + docx round trips). Regression 2026-11-01 (pdf, docx, xlsx
-  samples; pptx untested): all round trips, wrong-password, tamper and mismatch cases pass.
-  `a815f45` adds the password-character limitation docs. `f3a62b2` adds the logo: SVG favicon
-  (glitch "slice shift" document, blue `#0065D9` with red/cyan split), linked from `index.html`,
-  `TestFavicon`, CHANGELOG 3.0.0 line; `53a648b` README AI note adds Sonnet 5.5. Reviewed, QA
-  functional check passed; user declined a regression run for it.
-  Merge after the gitlab-actions change that pushes `latest` (no Postgres, so gitlab-actions !7
-  doesn't gate it); then tag `v3.0` / `v3.0.0`.
+- 3.0.0 is merged to `main` (MR !2): compose, Self-hosting README, health checks, port 8080, pinned
+  images, version in the binary, CHANGELOG, password-character docs, SVG favicon. Next: tag
+  `v3.0` / `v3.0.0` once the gitlab-actions change that pushes `latest` is in.
+- MR !3 (`ai/manual-cicd-lint`, `a6a5735`): adds `manual_cicd_lint.sh` (+ `.dockerignore`, README line).
 - Tags so far: `v1`, `v1.20260916`, `v2`, `v2.0`, `v2.20261003` (old date-based scheme, ends with
   3.0.0; Docker Hub also has `main`, `main-<ts>`).
 

@@ -4,8 +4,8 @@ Baseline for every app we create. New apps are Go: backend only, or backend plus
 React + TypeScript (Vite) UI embedded in the binary. Start from agentic-config templates:
 - `templates/app/`: Go backend (`cmd/app`, `internal/server` with health, `/api/info`,
   tests), `Dockerfile`, `docker-compose.yml`, `.env.example`,
-  `.dockerignore`, `.gitignore`, `.gitlab-ci.yml`, README with a self-hosting guide,
-  `dockerdesc.md`.
+  `.dockerignore`, `.gitignore`, `.gitlab-ci.yml`, `manual_cicd_lint.sh` (CI lint/test jobs run
+  locally, gitlab-ci.md "Local CI lint"), README with a self-hosting guide, `dockerdesc.md`.
 - `templates/app-web/`: overlay for backend + frontend; copy it over `app/` (replaces
   `Dockerfile` and `.gitlab-ci.yml`, adds `cmd/app/web.go` and `web/`). Includes the theme
   (light by default, dark/auto selectable; every app sets its own default colour `DEFAULT_HUE`),

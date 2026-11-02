@@ -53,6 +53,7 @@ cp .env.example .env
 docker compose up --build   # the whole app, as self-hosters run it
 go test ./...
 go run ./cmd/app            # backend on :8080
+./manual_cicd_lint.sh       # the CI lint/test jobs, locally in throwaway containers
 ```
 With the web UI (`web/`): `npm --prefix web install`, then `npm --prefix web run dev`
 (UI on :5173, API proxied to :8080) next to `go run ./cmd/app`; `npm --prefix web test`.

@@ -27,6 +27,9 @@ Times shown in a chosen IANA timezone.
   `docker-compose.db.yml` (app + `postgres:18.6-alpine3.24`, `STORAGE=postgres`).
 
 ## How to build, test, run
+- CI lint locally: `./manual_cicd_lint.sh` (gitlab-ci.md "Local CI lint"; mirrors gitlab-actions `81e7cd1`)
+  runs every CI lint/test job plus `docker build --check` and `docker compose config` in throwaway
+  containers; `--list`, `--only`, `--skip`. Run before every push; QA runs it first.
 - Run: `cp .env.example .env` (set `BASE_URL`, and `LOGIN_PASS` when others can reach it),
   `docker compose up -d` (or `-f docker-compose.db.yml`, then `POSTGRES_PASSWORD` is required).
 - Test in Docker, not host builds (user decision): Go in `golang:1.26-alpine3.24`, web in
@@ -58,6 +61,10 @@ CI = gitlab-actions `templates/app.yml`.
   version bumped in main.go `var version` and Dockerfile `ARG VERSION` together.
 
 ## Decisions and rationale
+- Default colour navy (user, 2026-11-02) so the logo's #2684FF arrows / #0052CC clock stand out:
+  `DEFAULT_HUE` 221 (`web/src/theme.ts`), one shade formula for every hue (bars L23/L18, accent L30,
+  floor L12); `--accent-text` (lighter in dark) for links/badges and `--accent-hover` for the primary
+  button keep WCAG AA in both themes; `theme.test.ts` checks every hue and syncs `styles.css`.
 - /multiple has no "Same as user"; its API email is its own required field (prefill: stored api_email,
   else the `/` author when same_as_user). Saving keeps same_as_user true only when it was true, the
   `/` author is set and equals the API email (`lib/multi.ts` `multiSettingsToSave`): `Validate()`
@@ -84,7 +91,8 @@ CI = gitlab-actions `templates/app.yml`.
   Dockerfile `ARG VERSION` -> `-X main.version`), CHANGELOG, POSTGRES_PASSWORD guard (`f74689b`),
   clock logo (`0228981`), multi-user page + progress page + hover/task-line changes (`32a06af`),
   always-visible hours bar with overlaid excess (`2e34baa`). `/multiple` keeps the saved
-  "Same as user" unless its API email differs from the `/` author (`e745c5c`). No version bump for the /multiple work
+  "Same as user" unless its API email differs from the `/` author (`e745c5c`). Navy default colour
+  (`d0e8ec4`), `manual_cicd_lint.sh` (`d967f81`). No version bump for the /multiple work
   (folded into the unreleased 1.0.0 entry). Reviewed; QA functional checks passed (compose + TLS stub
   Jira, both storage modes, Playwright incl. print/dark/390px); user declined a regression run.
   Merge after gitlab-actions !7 and the gitlab-actions change that pushes `latest`; then tag

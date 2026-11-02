@@ -27,6 +27,9 @@ master key for password reset, and an IP-restricted `POST /api/backup-all` for u
 - `design/`: `requirements.md`, `spec.md` (build brief, kept current for 1.0.0), logo.
 
 ## How to build, test, run
+- CI lint locally: `./manual_cicd_lint.sh` (gitlab-ci.md "Local CI lint"; mirrors gitlab-actions `81e7cd1`)
+  runs every CI lint/test job plus `docker build --check` and `docker compose config` in throwaway
+  containers; `--list`, `--only`, `--skip`. Run before every push; QA runs it first.
 - Run: `cp .env.example .env`, set `POSTGRES_PASSWORD` (letters/digits; empty in the example;
   compose stops with `set POSTGRES_PASSWORD` when blank or unset) and `BASE_URL`, then
   `docker compose up -d --build`.
@@ -97,7 +100,8 @@ from apps.md; CI includes gitlab-actions `templates/app.yml`.
 ## Current work
 - MR !4 (`ai/1.0.0`): major release 1.0.0: `latest` default, minor-pinned images, `.env` rules,
   MIT LICENSE, version in the binary, compose POSTGRES_PASSWORD guard, QA-suite fixes, spec update,
-  date-based reminders + `remind` + `k8s_cron/`, schema-change rule. Reviewed; QA 562/0.
+  date-based reminders + `remind` + `k8s_cron/`, schema-change rule, ruff fixes for
+  `qa/helpers/fwd.py` (EXE001 `fcc315e`, format `6d536c7`), `manual_cicd_lint.sh` (`4b65066`). Reviewed; QA 562/0.
   Merge after gitlab-actions !7 (compose-check placeholder) and the gitlab-actions change that
   pushes `latest`; then tag `v1.0` / `v1.0.0`.
 - Released so far: tag `v0.1` only.

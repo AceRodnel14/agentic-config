@@ -137,7 +137,9 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
   options, sources, throwaway spikes, a recommendation and proposed standards text.
 - `platform-std:backend`, `platform-std:frontend`, `platform-std:infra` implement
   changes in their area.
-- `platform-std:qa` tests from the outside with the reviewer, at one of two levels:
+- `platform-std:qa` tests from the outside with the reviewer, at one of two levels. Both
+  start with the repo's `./manual_cicd_lint.sh` (gitlab-ci.md "Local CI lint"); any failing
+  job is a finding for its owner:
   - functional check (default; "basic test" means the same): the app starts in its most basic
     setup (its `docker-compose.yml` with `.env.example` defaults, in a temporary compose
     environment, also confirming the liveness path; skipped when the repo has no compose
@@ -153,7 +155,8 @@ These apply to every AI-assisted change (anything Claude helps with), in every r
   reviewer whether and how each piece can be built in the target stack.
 - `platform-std:reviewer` briefs on standards before every change, reviews every
   teammate's (and the orchestrator's) work, and finalises the MR (`ai/` branch,
-  `AI-ed: ` commits and title, push, MR description).
+  `AI-ed: ` commits and title, push, MR description). Before every push it runs
+  `./manual_cicd_lint.sh` and pushes only when every job passes.
 - Always a team (the user's standing request, in every repo): every change runs through
   the orchestrator and the reviewer. Pure questions and reading need no teammates.
 - Teammates are spawned only when their area is needed; one that has finished stays
