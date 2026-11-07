@@ -1,15 +1,17 @@
 # jira-workloginator
-_Last checkpoint: 2026-11-02_
+_Last checkpoint: 2026-11-06_
 
 ## Purpose
 Small web app that shows the hours logged in Jira Cloud. `/` (one author): a fetch progress page
-with the log, then a Monday-to-Sunday bar chart (hover splits a day into coloured per-ticket
+with the log, then (1.1.0, unmerged) a Per day / Per week switch: Per day (default) = line chart of
+hours per day over the whole range; Per week = Monday-to-Sunday bar chart (hover splits a day into coloured per-ticket
 segments, a small date + day-total popup, and the day list scrolls to that day with matching
 colours), the fetch log below, and a day list (one line per ticket per day: `hours KEY title`).
 `/multiple` (up to 50 authors, Menu link): progress page, then one collapsible section per author
 with an always-visible hours bar (worked vs Mon-Fri x 8 h; green, amber <50%, red excess drawn over
 the green bar >100%), a per-month line chart with Prev/Next (expanded), a task column following the
-last expanded author and month, expand/collapse all, sort by %, Export PDF (`window.print()`).
+last expanded author and month, expand/collapse all, sort by %, Export PDF (`window.print()`); 1.1.0 adds a per-author non-working days field and
+Export PDF (compact) (header, hours vs expected, bar; no charts).
 The worklog author can differ from the API user (the API email and token only authenticate).
 Times shown in a chosen IANA timezone.
 
@@ -22,7 +24,8 @@ Times shown in a chosen IANA timezone.
   `internal/settings/` (`Users`, `NormaliseUsers`, `MaxUsers = 50`), `internal/store/` (`json.go`, `postgres.go`).
 - Web: `App.tsx` routes on `window.location.pathname` (no router); `Workspace.tsx` (/),
   `MultiWorkspace.tsx` + `MultiDashboard.tsx` + `lib/multi.ts` (/multiple), `Transition.tsx`
-  (progress page), `ChipInput.tsx` (user list), `WeekChart.tsx`, `DayList.tsx`, `Console.tsx`.
+  (progress page), `ChipInput.tsx` (user list), `WeekChart.tsx`, (1.1.0) `DayChart.tsx` (line chart shared by / and
+  /multiple), `ChartViewToggle.tsx`, `DayList.tsx`, `Console.tsx`.
 - Two compose files: `docker-compose.yml` (json storage, `/data` volume) and
   `docker-compose.db.yml` (app + `postgres:18.6-alpine3.24`, `STORAGE=postgres`).
 
@@ -81,26 +84,32 @@ CI = gitlab-actions `templates/app.yml`.
   none; multi ends with `all_done`. Unresolved email -> that author's error section, others go on;
   401/403, search or other lookup failure -> run-level fatal, no `all_done`. Single endpoint output
   unchanged apart from retry lines (golden test). Retries 3x, Retry-After, 30 s cap; UI shows amber "Retry:".
-- Expected hours = Mon-Fri x 8 (no holiday calendar); weekend hours count (overtime).
+- Expected hours = (Mon-Fri workdays - non-working days) x work hours; weekend hours count (overtime).
+  (1.1.0) `work_hours` setting: 1..12 whole hours, default 8, 0/missing = 8 (`internal/settings`
+  Validate + GET normalise); drives the reference line on every chart and /multiple expected hours;
+  applies on the next fetch (value submitted with the fetch, no live update). Non-working days:
+  /multiple only, whole-day count per author, page state (not saved, reset on fetch), shown as text in
+  both PDF exports (`expectedText` in `lib/multi.ts`). No specific dates by design for now.
+- Per week opens on the week containing today when today is in the range, else the first week
+  (`initialMonday` in `lib/dates.ts`, local date via `localToday`).
+- Web tests: no jsdom (user decision 2026-11-06): `renderToStaticMarkup` + pure-function tests;
+  click/hover/typing wiring is checked by QA in Playwright.
 - Only `https://*.atlassian.net` sites accepted, so the server can't be used to call arbitrary hosts.
 - JSON storage default (no DB needed); Postgres optional via the second compose file.
 
 ## Current work
-- MR !4 (`ai/1.0.0`, replaces the closed !3): major release 1.0.0: minor-pinned images, `.env`
-  rules, MIT LICENSE, docs say `latest`, version in the binary (`var version` in cmd/app/main.go,
-  Dockerfile `ARG VERSION` -> `-X main.version`), CHANGELOG, POSTGRES_PASSWORD guard (`f74689b`),
-  clock logo (`0228981`), multi-user page + progress page + hover/task-line changes (`32a06af`),
-  always-visible hours bar with overlaid excess (`2e34baa`). `/multiple` keeps the saved
-  "Same as user" unless its API email differs from the `/` author (`e745c5c`). Navy default colour
-  (`d0e8ec4`), `manual_cicd_lint.sh` (`d967f81`). No version bump for the /multiple work
-  (folded into the unreleased 1.0.0 entry). Reviewed; QA functional checks passed (compose + TLS stub
-  Jira, both storage modes, Playwright incl. print/dark/390px); user declined a regression run.
-  Merge after gitlab-actions !7 and the gitlab-actions change that pushes `latest`; then tag
-  `v1.0` / `v1.0.0`.
-- Released so far: tag `v0.1` only.
-- Not built (proposed):
-  arrow-key navigation on the /multiple line chart, team summary row, CSV export, "needs attention"
-  filter, user search.
+- 1.0.0 merged to main (MR !4) but not tagged yet: tag `v1.0` / `v1.0.0` after the gitlab-actions
+  change that pushes `latest`. Remote tags so far: `v0.1` only.
+- Branch `ai/day-chart-toggle` = release 1.1.0 (main.go + Dockerfile version, CHANGELOG `## 1.1.0`,
+  README, dockerdesc): day chart + Per day / Per week toggle, initial week from today, `work_hours`
+  setting, /multiple non-working days and compact PDF (`data-print="compact"` on html). Reviewed, QA
+  functional check passed; open: frontend fixes (x-label spacing for 32-90 day ranges, non-working
+  input draft, jsdom removal), then the reviewer opens the MR.
+- Future improvements (agreed with the user, not built): non-working days as specific dates (shared
+  holidays and/or per-author leave, shaded on charts and excluded from workdays); half-day
+  non-working days.
+- Not built (proposed): arrow-key navigation on the line charts, team summary row, CSV export,
+  "needs attention" filter, user search.
 
 ## Gotchas
 - `STORAGE=json` needs a writable `/data` (path fixed); on a dev machine use compose instead of `go run`.
