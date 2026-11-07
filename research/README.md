@@ -16,3 +16,4 @@ findings belong in `context/<repo>.md` instead.
 ## Index
 
 - [docker-minor-pinning.md](docker-minor-pinning.md) (adopted): pin Docker base images and apk packages to at least the minor version; distroless keeps the rolling tag.
+- [immich-media-timestamps-exiftool.md](immich-media-timestamps-exiftool.md) (adopted): exiftool args so photos and MP4s land at the right instant and day in Immich (local offset + OffsetTime*, QuickTimeUTC per -execute block, track/media dates, FileModifyDate).
