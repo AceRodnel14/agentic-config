@@ -1,13 +1,13 @@
 # chrome-extensions
-_Last checkpoint: 2026-11-05_
+_Last checkpoint: 2026-11-08_
 
 ## Purpose
 Personal Chrome Manifest V3 extensions, loaded unpacked in Chromium browsers (Chrome, Brave, Edge, Chromium) on
 Windows and Linux. No store publishing.
 
-- `media-downloader/`: one-click original-resolution downloads from Instagram, X, YouTube posts and Reddit
-  (incl. RedGifs links); also sorts every other download into `<domain>/` folders; optional exiftool helper writes the
-  post date into files. Fork/rewrite of IMDownloader 4.0.3.
+- `media-downloader/`: one-click original-resolution downloads from Instagram, X, YouTube posts, Reddit (incl.
+  RedGifs links), RedNote, Naver Blog and Naver Entertain; also sorts every other download into `<domain>/` folders;
+  optional exiftool helper writes the post date into files. Fork/rewrite of IMDownloader 4.0.3.
 - `download-organizer/`: only the per-domain folder sorting. Never run it together with media-downloader.
 - `passman/`: autofill from the user's self-hosted passman password manager (reuses its web session).
 
@@ -19,7 +19,7 @@ Windows and Linux. No store publishing.
   `tools/smoke/` (automated smoke runner: `smoke.py`, cases in `cases.toml`, `test_smoke.py`; logs git-ignored),
   `native/` (exiftool helper: `mediadownloader_exiftool.py`, `install.sh` / `install.bat`).
 - media-downloader docs: `README.md` (install/update), `context.md` (how each site works + troubleshooting per site),
-  `smoke-test.md` (checklist per site, rows like R1–R10, X1–X12, Y1–Y11).
+  `smoke-test.md` (checklist per site, rows like R1–R10, X1–X12, Y1–Y11, N…, NB…).
 - media-downloader has a fixed ID `cedeopcefllcjmmkopihgkkngehmfmmk` (manifest `key`); download-organizer and passman
   have none (ID depends on the folder path).
 
@@ -45,9 +45,12 @@ Windows and Linux. No store publishing.
   (`run.log`, `results.jsonl` for AI troubleshooting, screenshots). Exit 0 pass / 1 FAIL / 2 setup.
   `cases.toml` holds public pages only (user's choice, no local cases file); specific posts are `interactive = true`
   and wait for Enter. Unattended set: `--only youtube-posts,reddit-pics,x-nasa-post,x-nasa-tile,instagram-nasa-tile`.
-  Unit tests: `PYTHONDONTWRITEBYTECODE=1 uv run --with pytest --with playwright==<pin> pytest -p no:cacheprovider media-downloader/tools/smoke`.
+  Parser unit tests (Node 20+): `node --test media-downloader/tools/tests/*.test.js` (the bare directory form fails on
+  Node 24; tests set `process.env.TZ` per case, so they pass in any zone).
+  Smoke runner unit tests: `PYTHONDONTWRITEBYTECODE=1 uv run --with pytest --with playwright==<pin> pytest -p no:cacheprovider media-downloader/tools/smoke`.
+  exiftool helper tests (pytest isn't installed system-wide): `PYTHONDONTWRITEBYTECODE=1 EXIFTOOL_DIR=<exiftool dir> EXIFTOOL_TEST_MP4=<small .mp4> uv run --with pytest pytest -p no:cacheprovider media-downloader/tools/tests/test_exiftool_helper.py`.
 - Exiftool helper for the test profile: `native/install.sh --profile-dir ~/.mediadownloader-chrome-profile`
-  (re-run after the folder moves).
+  (re-run after the folder moves; see Gotchas for worktrees).
 
 ## Deploy target
 None: unpacked extensions on the user's browsers. Windows users may load a copy of the folder; see
@@ -58,10 +61,12 @@ None: unpacked extensions on the user's browsers. Windows users may load a copy 
   sync. MRs from an `ai/` branch in a separate worktree, so the user's checkout stays untouched.
 - Folder names are kebab-case (renamed 2026-10); manifest names unchanged (`mediadownloader`, `download-organizer`,
   `Passman`).
-- Bump `media-downloader/manifest.json` version on behaviour changes (0.2.3 after the Instagram story fix). No CHANGELOG.
+- Bump `media-downloader/manifest.json` on behaviour changes (minor for new features, patch for fixes; now 0.3.1).
+  No CHANGELOG: release notes are bullets under media-downloader README "After any update".
 - `ruff.toml` targets py37 (exiftool helper); `[per-file-target-version]` sets py311 for `media-downloader/tools/smoke/*.py`.
 - Docs sweep: adding a site or browser updates the root README (table + section), media-downloader README,
-  smoke-test "Before you start"/"When something fails", and context.md "Common to all websites".
+  smoke-test "Before you start"/"When something fails", context.md "Common to all websites", the options.html
+  folder hint and the `VARIABLES` text in `shared/settings.js`; plus a diagnose script and smoke cases per site.
 - Every time an extension is added or updated, end the final summary to the user with install and update
   instructions for it: Load unpacked from which folder, reload the extension and open tabs, settings to re-enter,
   helpers to (re)install (e.g. exiftool `native/install.sh`), and any migration step (moved folder, new ID).
@@ -76,16 +81,60 @@ None: unpacked extensions on the user's browsers. Windows users may load a copy 
 - Instagram stories/highlights: if the slide on screen can't be identified, save the whole set rather than a wrong slide.
 - Instagram GraphQL goes to `/api/graphql` with the page's `fb_dtsg` token (DTSGInitialData), like Instagram's web app;
   `/graphql/query` now returns HTML (fixed 2026-11, 0.2.3).
+- "Prefer description YYMMDD date" (0.3.0, setting `preferDescriptionDate`, default off): exactly one valid YYMMDD
+  in the description → that date 08:00 UTC for `takenAt` and `createdDate` of every file of the post; zero or more
+  than one (even the same date repeated) → real publish time. URLs stripped first; letters/digits adjacent block a
+  match, `#`/`[`/`_` don't. Description = IG caption (parent post), Reddit title (original for crossposts), X
+  `note_tweet` or `full_text`. Instagram, Reddit and X only: YouTube and any site added later keep the real publish
+  time unless the user decides otherwise. Parser `MDSettings.descriptionDate`/`postTime` in `shared/settings.js`;
+  each site computes `takenAt` once so filename and EXIF agree.
+- Settings live in `chrome.storage.sync`, merged over `DEFAULTS` in `MDSettings.load()`; they survive updates with no
+  migration code. New keys must also go into the explicit `MDSettings.save({...})` object in `options.js`.
 - Smoke runner: toast classified by text first (`shared/report.js`), colour as fallback; amber = PASS with note.
   Files are kept and listed, never deleted.
+- Exiftool dates are local time with an offset, chosen for Immich (it keeps the offset for display and day grouping;
+  zoneless dates count as UTC). See research/immich-media-timestamps-exiftool.md.
+- Filename `createdDate` = `MDSettings.formatDate` (`shared/settings.js`): local time + offset, `2026-11-08T134711+0800`,
+  seconds truncated (0.3.1, user's choice; before: UTC `….000Z`), same as the helper's `local_stamp()`. Old files keep
+  `Z` names, so name order isn't strictly chronological across versions or DST/zone changes.
+- RedNote (`sites/rednote.js`, id `rednote`): profile and post-tile buttons on `/user/profile/*` and
+  `/discovery/item/*`; `username` = the rednote ID (`.user-redId` / page state, never the 24-hex id or nickname);
+  one same-origin `/explore/<id>` fetch per click, no prefetch or retry; a captcha redirect gives "security check".
+  Originals are checked by the background with a ranged GET (`Range: bytes=0-0`) on `ci.xiaohongshu.com` (host
+  permission approved by the user), falling back to the 1080 px version. See research/rednote-media-downloader.md.
+- Naver: every `*.naver.com` site uses the website token `naver` (`websiteName`), each Naver site gets its own
+  SITES id, `sites/<id>.js` and host folder. Shared Naver helpers move to a file only when a second Naver site exists.
+- Naver Blog (`sites/naver-blog.js`, id `naver-blog`, folder `blog.naver.com`, also m.blog): one button per photo
+  (`.se-main-container a.__se_image_link[data-linkdata]` JSON), one file per click, no new tabs, no new permissions.
+  URL rewritten to `postfiles.pstatic.net` + `?type=w3840` (the largest size; mblogthumb-phinf 404s on w3840), no
+  Referer needed. `all_frames: true` on this entry only (desktop post is in same-origin `#mainFrame`, PostView.naver);
+  buttons only where the post container exists. Date from desktop `postWriteDate` / mobile `#_post_property[addDate]`
+  (epoch ms), KST text fallback; filename date local with offset like other sites; always `_<n>` (0-based photo position);
+  photos only (stickers, oglink cards skipped); extension from the URL (jpeg→jpg). See
+  research/naver-blog-media-downloader.md.
+- Naver Entertain (`sites/naver-entertain.js`, id `naver-entertain`, folder `entertain.naver.com`, match
+  m.entertain only; desktop 307-redirects): `<user>` = press `hname` from the RSC data (spaces removed), then logo
+  alt, else refuse; date `serviceDatetime` (KST, never `modifyDatetime`), DOM 입력 fallback; image = URL without
+  query (original); fotorama viewer: footer press/date, `_<file number>`, polls 100 ms/2 s until footer and image
+  agree. See research/naver-entertain-media-downloader.md.
 
 ## Current work
-- MR !4 (`ai/smoke-test-runner`): automated smoke runner, awaiting the user's merge. Live: all unattended cases PASS;
-  interactive cases (Instagram story/highlight/carousel, Reddit RedGifs) not yet run against real posts.
-- Open: X diagnose FAIL "queryId TweetResultByRestId CHANGED" (X uses a new queryId); `sites/x.js` needs an update,
-  user to decide. Until then a full smoke run exits 1.
-- Open (low): `tools/diagnose-reddit.js` lookup helper could validate the id and catch non-JSON.
-  Logged-out testing is not needed (user's call).
+- 0.3.0 merged (!5). MR !6 (`ai/0.3.1-local-filename-time`, worktree `chrome-extensions-wt-0.3.1`, 0.3.1), awaiting the user's merge:
+  filenames in local time with offset. Reviewed; functional check PASS (Instagram, Naver Blog downloads, Settings);
+  YYMMDD live check not run (unit-tested). Next: more Naver sites in a new MR.
+- Follow-ups (open):
+  - RedNote post tiles: "RedNote asks for a security check" (captcha); post downloads and exiftool on RedNote files
+    untested. Profile picture works.
+  - Naver Entertain viewer: footer press name = `hname` verified for one outlet only; the "slide is still loading"
+    refusal is unit-tested only (throttled live test waited correctly); the `/photo/viewer?albumId=` page is
+    unsupported (ask the user how they reach the viewer).
+  - Future improvements (Naver): GIFs, stickers, videos, old SmartEditor 2 blog posts.
+  - X diagnose FAIL "queryId TweetResultByRestId CHANGED"; `sites/x.js` needs an update, user to decide. Until then
+    a full smoke run exits 1.
+  - Low: `tools/diagnose-reddit.js` lookup helper could validate the id and catch non-JSON.
+  - User's agentic-config main checkout has untracked draft research notes; delete them after !42/!43 merge.
+- Accepted: the smoke runner attaches to the only candidate tab when no tab was opened at the prompt; logged-out
+  testing is not needed (user's call).
 
 ## Gotchas
 - Playwright `connect_over_cdp` redirects downloads to `/tmp/playwright-artifacts-*`; reset with CDP
@@ -97,5 +146,14 @@ None: unpacked extensions on the user's browsers. Windows users may load a copy 
 - Removing an extension deletes its settings; media-downloader keeps its ID across folders, the others don't.
 - `tools/smoke/` lives inside the extension folder: Chrome refuses Load unpacked if any file/folder starts with `_`
   (e.g. `__pycache__`). Keep `smoke.py` single-file, run pytest with `PYTHONDONTWRITEBYTECODE=1 -p no:cacheprovider`.
-- Instagram grid tiles: an overlay intercepts clicks until the tile is hovered (runner hovers the parent first).
-- Instagram's progress toast is "Downloading…" with no count.
+- Instagram grid tiles: an overlay blocks clicks until the tile is hovered (runner hovers the parent first); the
+  progress toast is "Downloading…" with no count.
+- The smoke runner reloads the extension at start: tabs opened before it fail with "Extension context invalidated";
+  open or reload pages at its prompt. `cases.toml` allows one diagnose case per site.
+- RedNote: opening a post from the grid uses RedNote's in-app loader and never shows the captcha; the captcha only
+  appears on the post's own `/explore/<id>` page. Heavy research browsing triggers it.
+- Restarting the test Chrome from a tool shell: launch it with `setsid nohup … &`, or it exits with the shell.
+- The test profile's exiftool helper is registered to the main checkout: if that checkout is behind origin/main, test
+  downloads get the old helper's dates (e.g. UTC wall-clock before 0.3.0). Pull main, or to test a worktree's helper
+  re-register it with `native/install.sh --profile-dir …` (user's OK) and switch it back afterwards.
+- Filename and file dates use the browser's and the helper's own zones; a WSL Chrome with another `TZ` would disagree.

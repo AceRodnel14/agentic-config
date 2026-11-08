@@ -16,4 +16,6 @@ findings belong in `context/<repo>.md` instead.
 ## Index
 
 - [docker-minor-pinning.md](docker-minor-pinning.md) (adopted): pin Docker base images and apk packages to at least the minor version; distroless keeps the rolling tag.
-- [immich-media-timestamps-exiftool.md](immich-media-timestamps-exiftool.md) (adopted): exiftool args so photos and MP4s land at the right instant and day in Immich (local offset + OffsetTime*, QuickTimeUTC per -execute block, track/media dates, FileModifyDate).
+- [rednote-media-downloader.md](rednote-media-downloader.md) (adopted): add rednote.com to an MV3 extension without request signing: post data from the /explore SSR state (one fetch per click), originals from ci.xiaohongshu.com probed with a ranged GET, redId from the profile DOM; captcha after bursts of fetches.
+- [naver-blog-media-downloader.md](naver-blog-media-downloader.md) (adopted): add Naver Blog photos to an MV3 extension from the loaded DOM only: data-linkdata src rewritten to postfiles.pstatic.net ?type=w3840, publish time from postWriteDate / addDate (KST text fallback), desktop iframe via all_frames, no Referer or host permission needed.
+- [naver-entertain-media-downloader.md](naver-entertain-media-downloader.md) (adopted): Naver Entertain news photos from the loaded page only: original file by stripping the imgnews query, press name from the Next.js RSC officeInfo.hname (logo alt fallback), publish time from serviceDatetime (KST, 입력 text fallback), fotorama viewer slide-change race handled by re-reading until footer and picture agree.
