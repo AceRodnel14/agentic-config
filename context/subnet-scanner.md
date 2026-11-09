@@ -1,0 +1,67 @@
+# subnet-scanner
+_Last checkpoint: 2026-11-09_
+
+## Purpose
+Small self-hosted web app: ping every host of an IPv4 subnet (/24 or narrower) and show
+online/offline in a grid (max 25 columns) with a summary count. Stateless; the last scan
+lives in the browser's localStorage.
+
+## Stack and layout
+Built from agentic-config `templates/app` + `templates/app-web` (no accounts, no backup-all).
+- Go 1.26 (`go.mod` module `subnet-scanner`, `go 1.26.0`), `golang.org/x/net` v0.62.0 for ICMP.
+- `cmd/app/main.go` (wiring, signal ctx as `BaseContext`, WriteTimeout 60s), `cmd/app/web.go`.
+- `internal/server/` - `config.go` (PORT, BASE_URL, LOG_LEVEL, DEFAULT_SUBNET, ICON),
+  `server.go` (routes; method-less 405 handlers + `/api/` 404 before the SPA catch-all).
+- `internal/scanner/` - `cidr.go` (IPv4 only, `MaxPrefixLen = 24`, drops network/broadcast
+  when >2 addresses), `scan.go` (`Pinger` interface, 50 concurrent, address order),
+  `icmp.go` (udp4 ping socket per host, 3 probes x 1 s, `listenErr` maps EACCES/EPERM to
+  `ErrNotPermitted`).
+- `web/` - React + TS (Vite), `DEFAULT_HUE` 175; `src/api.ts`, `src/lastScan.ts`
+  (localStorage key `subnet-scanner.last-scan`), `src/App.tsx`.
+
+## How to build, test, run
+```bash
+go vet ./... && go test ./... && golangci-lint run ./...   # needs web/dist (build it or touch web/dist/.keep)
+GOARCH=arm64 go build ./...
+npm --prefix web ci && npm --prefix web run lint && npm --prefix web run typecheck && npm --prefix web test && npm --prefix web run build
+docker compose up --build -d     # http://localhost:8080
+```
+The `icmpPinger` test pings 127.0.0.1 and skips on permission denied.
+
+## Deploy target
+- Docker Hub image `<dockerhub-user>/subnet-scanner` (namespace from apps.md) only, multi-arch, distroless `:nonroot`.
+- CI: `.gitlab-ci.yml` includes only gitlab-actions `templates/app.yml` (lint/tests on
+  branches and MRs; image + GitHub sync on main and `vX.Y[.Z]` tags).
+
+## Conventions
+- API: `GET /api/info` (`base_url`, `default_subnet`, `has_icon`), `POST /api/scan`
+  `{"subnet"}` -> `[{ip, alive}]`; 400 plain text (invalid/IPv6/wider than /24),
+  405 wrong method, 503 ICMP not permitted, 500 other ping errors. No `/scan` alias.
+- `GET /favicon.ico` serves the `ICON` file (readable by UID 65532), else 404; the UI
+  swaps its icon link when `has_icon` is true.
+- README is the self-hosting guide; `dockerdesc.md` is the Docker Hub text.
+
+## Decisions and rationale
+- Pure-Go ICMP with unprivileged udp4 ping sockets instead of shelling out to `ping`:
+  distroless has no ping and nonroot can't use raw sockets even with NET_RAW
+  (research/go-icmp-ping-distroless.md). Needs `net.ipv4.ping_group_range` covering
+  GID 65532; compose sets `"0 2147483647"`.
+- Scan limit /24, IPv4 only (user's choice); a /8 used to hang the old app.
+- Compose kept template-minimal: only the sysctl, no cap_drop/read_only (user's choice).
+- `.github/workflows/main.yml` (GitHub -> GitLab mirror) kept on purpose (user's choice),
+  despite the one-way-sync standard; it skips `[SyncWithGitLab]` commits.
+- Images on Docker Hub only (old CI also pushed to GitLab registry and GHCR).
+
+## Current work
+- Modernization MR open: subnet-scanner !1 (`ai/modernize-templates`); a full regression
+  test by qa was requested after the push.
+- agentic-config !47: research note + the same 405/404 routing fix for `templates/app`.
+- Open: optional `v1.0.0` tag after merge.
+
+## Gotchas
+- Docker Desktop (WSL/macOS/Windows) NATs containers, so LAN scans are inaccurate; test
+  real subnets on a Linux host. Use TEST-NET `192.0.2.0/24` for dead-host tests (~3 s each).
+- `network_mode: host` / `hostNetwork` reject net.* sysctls: set it on the host instead.
+- Without the sysctl, scans return 503 with a hint (not "all offline").
+- Local `go test ./...` also lists a Go package inside `web/node_modules` (harmless).
+- The git tag `latest` triggers no CI (only `vX.Y`/`vX.Y.Z`).

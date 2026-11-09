@@ -470,3 +470,36 @@ func TestDatabaseErrorsAre503(t *testing.T) {
 		}
 	}
 }
+
+func TestAPIMethodAndNotFound(t *testing.T) {
+	h := New(testConfig(t, nil), nil)
+	do := func(method, path string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(method, path, nil))
+		return rec
+	}
+	for _, c := range []struct{ method, path, allow string }{
+		{"GET", "/api/login", "POST"},
+		{"POST", "/api/info", "GET, HEAD"},
+		{"DELETE", "/api/account/theme", "PUT"},
+		{"GET", "/api/admin/users/7/password", "POST"},
+		{"PUT", "/api/admin/users", "GET, HEAD"},
+	} {
+		rec := do(c.method, c.path)
+		if rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != c.allow {
+			t.Errorf("%s %s: %d Allow %q, want 405 %q", c.method, c.path, rec.Code, rec.Header().Get("Allow"), c.allow)
+		}
+		if body := rec.Body.String(); !strings.Contains(body, `"error"`) || strings.Contains(body, "<html") {
+			t.Errorf("%s %s: body %q, want JSON error", c.method, c.path, body)
+		}
+	}
+	if rec := do("GET", "/api/nope"); rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "<html") {
+		t.Errorf("unknown api path: %d %q", rec.Code, rec.Body)
+	}
+	if rec := do("GET", "/api/info"); rec.Code != http.StatusOK {
+		t.Errorf("GET /api/info: %d", rec.Code)
+	}
+	if rec := do("POST", "/api/login"); rec.Code == http.StatusMethodNotAllowed || rec.Code == http.StatusNotFound {
+		t.Errorf("POST /api/login: %d", rec.Code)
+	}
+}

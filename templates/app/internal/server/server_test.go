@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"testing/fstest"
 )
@@ -66,5 +67,29 @@ func TestSPAFallback(t *testing.T) {
 		if rec.Code != http.StatusOK || rec.Body.String() != want {
 			t.Errorf("%s: %d %q", path, rec.Code, rec.Body.String())
 		}
+	}
+}
+
+func TestAPIRoutesWithSPA(t *testing.T) {
+	static := fstest.MapFS{"index.html": {Data: []byte("<h1>app</h1>")}}
+	h := New(testConfig(t, nil), static)
+	for _, tt := range []struct {
+		method, path string
+		code         int
+	}{
+		{http.MethodPost, "/api/info", http.StatusMethodNotAllowed},
+		{http.MethodGet, "/api/nope", http.StatusNotFound},
+		{http.MethodGet, "/api/info", http.StatusOK},
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
+		if rec.Code != tt.code || strings.Contains(rec.Body.String(), "<h1>") {
+			t.Errorf("%s %s: %d %q", tt.method, tt.path, rec.Code, rec.Body)
+		}
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/info", nil))
+	if got := rec.Header().Get("Allow"); got != "GET" {
+		t.Errorf("Allow = %q", got)
 	}
 }

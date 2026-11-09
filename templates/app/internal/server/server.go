@@ -23,6 +23,11 @@ func New(cfg Config, static fs.FS) http.Handler {
 	mux.HandleFunc("GET /api/info", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, map[string]string{"base_url": cfg.BaseURL})
 	})
+	// Any other method on a known route is 405 and unknown /api/ paths are 404, never the
+	// SPA: the "/" catch-all below matches every method and would hide ServeMux's 405.
+	// Add a methodNotAllowed line for each new API path.
+	mux.HandleFunc("/api/info", methodNotAllowed(http.MethodGet))
+	mux.HandleFunc("/api/", http.NotFound)
 	if static != nil {
 		mux.Handle("/", spa(static))
 	}
@@ -43,6 +48,13 @@ func spa(static fs.FS) http.Handler {
 		}
 		files.ServeHTTP(w, r)
 	})
+}
+
+func methodNotAllowed(allow string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Allow", allow)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	}
 }
 
 func writeJSON(w http.ResponseWriter, v any) {

@@ -41,6 +41,38 @@ keeps every combination compiling.
   state needs none.
 - Runtime image stays distroless; use alpine only when the app runs a CLI tool (say why in the Dockerfile).
 
+### MongoDB (only when the user asks for it or the app already uses it)
+- Mongo is then the app's single required store (no storage switch). Go: `go.mongodb.org/mongo-driver/v2`
+  (never v1, no ODM). The v2 line supports MongoDB server 4.4 and newer (4.2 is deprecated): ask which
+  server version the user runs.
+- Config is one `MONGO_URI` (credentials inside, `?authSource=admin` when the user lives in `admin`): never
+  committed or logged; `.env.example` leaves it empty with a placeholder comment. The database name is the
+  URI path; data written by mongoose with no path lives in `test`, so default to `test` there. Log the db
+  name, never the URI.
+- `mongo.Connect` (no blocking), then ping and retry with backoff in the background; never exit on a missing
+  or empty `MONGO_URI`: `/healthz` 200, `/readyz` (2s ping) and the API 503 until Mongo answers. Set
+  `ServerSelectionTimeout` and `ConnectTimeout` (about 5s), a context timeout on every operation, and
+  disconnect on `SIGTERM`.
+- Existing data is read in place: keep the collection, field names and `ObjectID` `_id`s (hex strings in the
+  API); set `createdAt`/`updatedAt` in code. Create indexes idempotently in the background after the first
+  connect, with the same name and options as any existing one. A new index whose build fails on existing
+  data (e.g. a case-insensitive unique index, collation `{locale: "en", strength: 2}`, over values that
+  collide by case) is logged as an ERROR naming the colliding values and the fix; the app keeps serving on
+  the old index and `/readyz` is unaffected. Queries that should use such an index pass the same collation.
+  Never drop an index from code without the user's yes.
+- `mongo.IsDuplicateKeyError` maps to 409; flips (toggle) are one atomic `FindOneAndUpdate` with a pipeline
+  update, not read-modify-write.
+- Tests that need Mongo run only when `TEST_MONGO_URI` is set (skip otherwise), on a random throwaway
+  database dropped afterwards; the rest use an in-memory fake of the store interface.
+- Compose: when the user already runs MongoDB, `docker-compose.yml` runs the app alone. A bundled server is
+  optional (ask first): `mongo:<major>.<minor>-<suite>` (e.g. `mongo:8.0-noble`), a named volume on
+  `/data/db`, no published port, healthcheck commented out, and `${MONGO_INITDB_ROOT_PASSWORD:?set MONGO_INITDB_ROOT_PASSWORD}`
+  (the same exception as `POSTGRES_PASSWORD`; CI's compose check supplies only a dummy `POSTGRES_PASSWORD`, so
+  put it in a file CI doesn't check, or change gitlab-actions first).
+- Hardware: MongoDB 5+ needs AVX (x86_64) or ARMv8.2-A (arm64), so not a Raspberry Pi 4 or older, and Linux
+  kernels 6.19-7.0.13 crash it. README states this; such hosts use a remote MongoDB.
+- Background and sources: `research/mongodb-apps.md` in agentic-config.
+
 ## Always containerized
 - Ships as a multi-arch image (see containers.md) built from the repo's `Dockerfile`.
 - `docker-compose.yml` at the root runs the app plus only what it actually needs (core.md

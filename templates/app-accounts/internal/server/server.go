@@ -81,28 +81,48 @@ func (s *Server) ReapSessions(ctx context.Context) {
 
 func (s *Server) routes(static fs.FS) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
-	mux.HandleFunc("GET /readyz", s.handleReady)
-	mux.HandleFunc("GET /api/info", func(w http.ResponseWriter, _ *http.Request) {
+	// route registers a "METHOD /path" handler and records the path's methods so a wrong
+	// method gets a JSON 405 with Allow (ServeMux only does that when no pattern matches the
+	// path, and the /api/ 404 below always matches). Extensions get the plain mux: routes
+	// they register with a method need their own 405; method-less ones handle every method.
+	allowed := map[string][]string{}
+	route := func(pattern string, h http.HandlerFunc) {
+		method, path, _ := strings.Cut(pattern, " ")
+		if method == http.MethodGet {
+			method = "GET, HEAD"
+		}
+		allowed[path] = append(allowed[path], method)
+		mux.HandleFunc(pattern, h)
+	}
+	route("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
+	route("GET /readyz", s.handleReady)
+	route("GET /api/info", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"base_url": s.cfg.BaseURL})
 	})
 
-	mux.HandleFunc("GET /api/state", s.open(s.handleState))
-	mux.HandleFunc("POST /api/setup", s.open(s.handleSetup))
-	mux.HandleFunc("POST /api/register", s.open(s.handleRegister))
-	mux.HandleFunc("POST /api/login", s.open(s.handleLogin))
-	mux.HandleFunc("POST /api/logout", s.open(s.handleLogout))
+	route("GET /api/state", s.open(s.handleState))
+	route("POST /api/setup", s.open(s.handleSetup))
+	route("POST /api/register", s.open(s.handleRegister))
+	route("POST /api/login", s.open(s.handleLogin))
+	route("POST /api/logout", s.open(s.handleLogout))
 
-	mux.HandleFunc("POST /api/account/password", s.user(s.handleChangePassword))
-	mux.HandleFunc("PUT /api/account/theme", s.user(s.handleTheme))
+	route("POST /api/account/password", s.user(s.handleChangePassword))
+	route("PUT /api/account/theme", s.user(s.handleTheme))
 
-	mux.HandleFunc("GET /api/admin/users", s.admin(s.handleAdminUsers))
-	mux.HandleFunc("POST /api/admin/users/{id}/password", s.admin(s.handleAdminReset))
+	route("GET /api/admin/users", s.admin(s.handleAdminUsers))
+	route("POST /api/admin/users/{id}/password", s.admin(s.handleAdminReset))
 
 	for _, ext := range extensions {
 		ext(s, mux)
 	}
 
+	for path, methods := range allowed {
+		allow := strings.Join(methods, ", ")
+		mux.HandleFunc(path, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Allow", allow)
+			writeError(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		})
+	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { writeError(w, http.StatusNotFound, "Not found.") })
 	if static != nil {
 		mux.Handle("/", spa(static))
