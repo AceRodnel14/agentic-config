@@ -7,6 +7,8 @@ import os
 import sys
 from pathlib import Path
 
+from workmode import is_work_mode
+
 LARGE_WINDOW = 1_000_000
 
 
@@ -42,6 +44,8 @@ def effective_window(configured: float, peak: int) -> float:
 def main() -> int:
     event = json.load(sys.stdin)
     if event.get("agent_id"):  # only the main session / team lead checkpoints
+        return 0
+    if is_work_mode():  # nothing is saved from work sessions
         return 0
     threshold = float(os.environ.get("CLAUDE_PLUGIN_OPTION_CHECKPOINT_PCT") or 40)
     configured = float(os.environ.get("CLAUDE_PLUGIN_OPTION_CONTEXT_WINDOW_TOKENS") or 200000)

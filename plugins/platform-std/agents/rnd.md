@@ -33,7 +33,8 @@ and the domain files that touch the topic, so you know what is already decided.
   `standards/*.md` file; the reviewer decides whether to adopt it.
 
 ## Take a note
-Every topic you research gets a note, so the next session starts from it:
+In work mode (the task says so) write no note: report your findings in chat only.
+Otherwise every topic you research gets a note, so the next session starts from it:
 `${user_config.context_repo_path}/research/<topic-slug>.md` (e.g. `k8s-offline-validation.md`).
 Create it, or update the existing one (keep still-true facts, mark what changed).
 ```

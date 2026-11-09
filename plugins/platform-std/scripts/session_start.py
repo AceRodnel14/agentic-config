@@ -8,6 +8,26 @@ import subprocess
 import sys
 from pathlib import Path
 
+from workmode import is_work_mode
+
+WORK_NOTICE = """
+# WORK MODE
+agentic-config was installed from GitHub, so this is a work machine. This overrides core.md's
+"Git and merge requests" rules, context checkpoints and research notes:
+- No git history changes (commit, push, pull, merge, rebase, worktree...), no PR/MR, no worktree or remote agents.
+- Nothing leaves the machine: no Artifact publish or data/comment writes; MCP tools only read.
+- Edit only the working tree of the repo folder the user gave. The user scrutinises the changes,
+  commits and opens the PR in Bitbucket.
+- The reviewer reviews the uncommitted diff (`git status`, `git diff`) and reports findings in chat;
+  no commit message or PR text.
+- No context checkpoints and never offer one; nothing is written to the agentic-config checkout
+  (rnd reports findings in chat only).
+- Say "work mode" in every task message to a teammate.
+"""
+WORK_MESSAGE = (
+    "platform-std: work mode (agentic-config installed from GitHub): no commits, pushes, PRs or context saves."
+)
+
 
 def repo_root(cwd: str) -> Path:
     try:
@@ -110,25 +130,30 @@ def main() -> int:
     parts.append(esp_reminder(project, root))
 
     warning = ""
+    work = is_work_mode()
     context_repo = os.environ.get("CLAUDE_PLUGIN_OPTION_CONTEXT_REPO_PATH")
     if context_repo:
         repo = Path(os.path.expanduser(context_repo))
         warning = stale_warning(repo)
-        context = saved_context(repo, project.name)
+        # Work repos never have saved context; a home file with the same name would mislead.
+        context = None if work else saved_context(repo, project.name)
         if context:
             parts.append(f"\n# Saved project context ({context[0]})\n")
             parts.append(context[1])
-        else:
+        elif not work:
             parts.append(
                 f"\nNo saved project context yet; a context checkpoint will add context/{project.name}.md "
                 "to agentic-config through an MR."
             )
+    if work:
+        parts.append(WORK_NOTICE)
     if warning:
         parts.append(f"\n# Stale plugins\n{warning} Mention this to the user once.")
 
     out = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "\n".join(parts)}}
-    if warning:
-        out["systemMessage"] = f"⚠ {warning}"
+    messages = ([WORK_MESSAGE] if work else []) + ([f"⚠ {warning}"] if warning else [])
+    if messages:
+        out["systemMessage"] = "\n".join(messages)
     print(json.dumps(out))
     return 0
 

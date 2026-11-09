@@ -1,5 +1,5 @@
 # agentic-config
-_Last checkpoint: 2026-11-02_
+_Last checkpoint: 2026-11-09_
 
 ## Purpose
 Central Claude Code plugin marketplace (`agentic-config`) for the user's repos, plus
@@ -10,7 +10,7 @@ Central Claude Code plugin marketplace (`agentic-config`) for the user's repos, 
   - `platform-std` (always on): `standards/*.md` (`core.md`, `apps.md`, `frontend.md`, ...),
     `agents/` (orchestrator, reviewer, rnd, qa, backend, frontend, infra, rea), `settings.json`
     (orchestrator = main agent), `skills/` (context-checkpoint, esp-board),
-    `hooks/hooks.json` + `scripts/*.py` (session_start, guard, context_checkpoint).
+    `hooks/hooks.json` + `scripts/*.py` (session_start, guard, context_checkpoint, workmode).
   - Mods (TSX hooks modules, `hooks/register.tsx` + `types/index.d.ts` + `tests/*.test.tsx`):
     `change-scope` (Changes pane, Bash delete guard, session delete trust), `agent-watch`
     (subagent band + Agents pane; `hooks/crabs.ts`, `hooks/pricing.ts`), `burn-meter` (plan
@@ -26,7 +26,9 @@ Central Claude Code plugin marketplace (`agentic-config`) for the user's repos, 
 ## How to build, test, run
 - Validate: `claude plugin validate .` (the `claude` binary is on PATH in WSL).
 - Python tests: `uv run --with pytest pytest tests` (system python has no pytest);
-  lint: `uvx ruff check plugins tests`. Template store tests need `TEST_DATABASE_URL`
+  lint: `uvx ruff check plugins tests`. Hook tests pin home mode with a fake
+  `CLAUDE_CONFIG_DIR` (`tests/marketplace.py` `HOME_CONFIG`/`make_config`); without it they'd
+  read the real `~/.claude`. Template store tests need `TEST_DATABASE_URL`
   (throwaway `postgres:18-alpine`), else they skip.
 - Mod tests: `claude plugin test plugins/<mod>` (agent-watch 7, change-scope 30).
 - Mod UI previews: system Node has no TypeScript support; run a scratch script that imports a
@@ -77,6 +79,17 @@ after a merge: pull main, `claude plugin marketplace update agentic-config`, the
 - change-scope trust: approval is detected as `tool.call` firing for an asked `tool_use_id`;
   hook asks are the person's (no classifier settles them), so auto mode can't grant trust.
 - "Delete only files the task works on" is a written rule only (user chose not to enforce).
+- Work mode (0.3.16): the user's work machine installs from the GitHub mirror; work repos are
+  on Bitbucket. `scripts/workmode.py` reads `known_marketplaces.json` (`agentic-config` source,
+  else the clone's `origin`) and fails closed: only a non-GitHub git origin counts as home.
+  In work mode agents only edit the working tree: the guard denies git history commands (also
+  inside `bash -c`/`eval`/`( )`/`find -exec`), PR/MR creation (gh/glab/bb CLI, PR APIs),
+  worktrees and worktree/remote agents, writes to the agentic-config checkout, Artifact
+  publish and data/comment writes, and every `mcp__*` tool whose name isn't a read verb.
+  No context checkpoints or research notes; the reviewer reviews the uncommitted diff and
+  reports in chat (no commit message or PR text); the user commits and opens the PR.
+  It's a safety net, not a sandbox (obfuscated `$g push` isn't parsed); `grep "git push"`
+  is a known false deny at work.
 - ESP UIs are plain HTML/JS. IaC: OpenTofu with GitLab-managed HTTP state. All builds amd64 + arm64.
 - No root `CLAUDE.md` in any repo, this one included: context lives in `context/<repo>.md`.
 - App stack (apps.md): Go + React/TS/Vite, Postgres + pgx the default DB, distroless runtime
@@ -99,8 +112,12 @@ after a merge: pull main, `claude plugin marketplace update agentic-config`, the
   reserves ~6 rows for the header and 5 per agent.
 
 ## Current work
-- Up to 0.3.13 merged (latest: QA levels to cut credit use on small changes; one context MR
-  per multi-repo save).
+- Up to 0.3.15 merged (0.3.14: `manual_cicd_lint.sh` local CI lint; 0.3.15: MongoDB in
+  apps.md, API 404/405 in the app templates).
+- 0.3.16 work mode in MR !50 (`ai/0.3.16`), with this context save in the same MR; a
+  regression test (GitHub vs GitLab installs, home behaviour unchanged) was requested before merge.
+- Possible later hardening: run the git-history regex on `-c`/`eval` text after unquoting
+  (`eval 'gi''t push'` still passes).
 - Check the 96x80 crab live in the desktop app (non-uniform SVG stretch is confirmed only
   from the types) and the text crab in the terminal.
 - Open: confirm in a real desktop session that the user's messages arrive with origin
@@ -112,6 +129,8 @@ after a merge: pull main, `claude plugin marketplace update agentic-config`, the
 - ESP: PlatformIO via uv; boards reach WSL via usbipd-win; `esp-board` skill unlocks
   device commands per session.
 - `/mnt/` access is denied (guard + settings deny rules).
+- The home guard's commit-prefix check matches "git ... commit" anywhere in a Bash command
+  (heredoc and sed text too): make such file edits with Edit/Write, not shell scripts.
 - `glab` works for reading MRs; MRs are created and updated with push options.
 - Trusted WSL only: free to download/install and use sudo.
 - Browser tasks: WSL Google Chrome, visible via WSLg when the user asks; headed

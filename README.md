@@ -192,6 +192,40 @@ Installed plugins update when their `version` changes (every release bumps it); 
 new session or run `/reload-plugins`. To track the hosted copy instead of a local clone,
 add the marketplace by URL: `claude plugin marketplace add https://gitlab.com/<OWNER>/agentic-config.git`.
 
+## Use at work (work mode)
+
+At work, install from the **GitHub mirror** (clone it and add the clone, or add it by URL):
+
+```bash
+git clone https://github.com/<OWNER>/agentic-config.git ~/agentic-config
+claude plugin marketplace add ~/agentic-config
+claude plugin install platform-std@agentic-config
+```
+
+Set `context_repo_path` to that clone as usual (it's only read). Skip step 5: without
+`AGENTIC_TRUSTED_HOST=1`, every change asks for confirmation.
+
+Work mode is on when the agentic-config marketplace comes from GitHub
+(`known_marketplaces.json` source, or the local clone's `origin`). It fails closed: only
+a source that resolves to a non-GitHub git origin counts as home; if it can't be read,
+it's work mode. Each session then shows `platform-std: work mode ...`, and:
+- agents only edit the working tree of the repo you name: the guard denies `git commit`,
+  `push`, `pull`, `merge`, `rebase`, `cherry-pick`, `revert`, `am`, `send-email`,
+  `request-pull`, `update-ref`, `send-pack`, `fast-import` and `worktree` (except
+  `worktree list`), also inside `bash -c`, `eval`, `( )` or `find -exec`; PR/MR creation
+  (`gh pr`, `glab mr`, `bb`, `curl`/`gh api` to a pull-requests API); `EnterWorktree`,
+  agents with worktree or remote isolation, Artifact publishing, `ArtifactData`/`ArtifactComments`
+  writes, and every MCP tool whose name isn't a read verb (`read`, `get`, `list`, `query`,
+  `search`, `view`, `fetch`, `export`, ...). It's a safety net
+  for the agents' own rules, not a sandbox: deliberately hidden commands (`$g push`)
+  aren't parsed;
+- the reviewer reviews the uncommitted diff and reports in chat; you commit and open the PR;
+- nothing is written to the agentic-config checkout (no `context/`, no `research/`), and
+  the context checkpoint never asks.
+
+If work mode shows up at home, check `claude plugin marketplace list` and
+`git -C ~/agentic-config remote get-url origin`.
+
 ## Use in a consuming repo
 
 1. Copy `templates/settings.json` to `<repo>/.claude/settings.json` and replace

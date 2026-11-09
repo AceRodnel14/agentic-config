@@ -5,6 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from marketplace import make_config
+
 HOOK = Path(__file__).resolve().parents[1] / "plugins/platform-std/scripts/session_start.py"
 PLUGIN_ROOT = HOOK.parents[1]
 
@@ -28,7 +30,7 @@ def commit_plugin(repo: Path, version: str, hooks: dict | None = None) -> str:
 
 def run_hook(tmp_path: Path, repo: Path, record: dict) -> dict:
     config = tmp_path / "config"
-    (config / "plugins").mkdir(parents=True, exist_ok=True)
+    make_config(config)
     (config / "plugins/installed_plugins.json").write_text(json.dumps({"plugins": {"demo@agentic-config": [record]}}))
     env = {
         "PATH": "/usr/bin:/bin",
@@ -88,6 +90,7 @@ def test_mod_is_never_flagged(tmp_path):
 def run_context_hook(tmp_path: Path, repo: Path) -> str:
     project = tmp_path / "myproj"
     project.mkdir(exist_ok=True)
+    make_config(tmp_path / "config")
     env = {
         "PATH": "/usr/bin:/bin",
         "CLAUDE_CONFIG_DIR": str(tmp_path / "config"),

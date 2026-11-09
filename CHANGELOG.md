@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.16 - 2026-11-09
+- platform-std work mode: on when the agentic-config marketplace comes from GitHub (`known_marketplaces.json` source or the local clone's `origin`, `CLAUDE_CONFIG_DIR` aware; new `scripts/workmode.py`). Fails closed: only a non-GitHub git origin counts as home. Home behaviour is unchanged.
+- Work mode guard: denies git history commands (commit, push, pull, merge, rebase, cherry-pick, revert, am, worktree except `list`, send-email, ...), also inside `bash -c`/`eval`; PR/MR creation (`gh pr`, `glab mr`, `bb`, pull-request APIs); `EnterWorktree` and agents with worktree/remote isolation; Artifact publishing, ArtifactData/ArtifactComments writes and non-read MCP tools; any write to the agentic-config checkout (reads stay allowed). The PreToolUse matcher adds `Agent|EnterWorktree|Artifact|ArtifactData|ArtifactComments|mcp__.*`.
+- Work mode session start: a `WORK MODE` notice and a visible message instead of saved context; the context-checkpoint hook stays silent. orchestrator, reviewer, rnd and the context-checkpoint skill get short work-mode clauses (review the uncommitted diff and report in chat, no notes, no saves).
+- README "Use at work (work mode)"; tests pin home mode through `tests/marketplace.py`, new `tests/test_workmode.py`.
+
 ## 0.3.15 - 2026-11-08
 - `apps.md` "Database": new "MongoDB" subsection, only when the user asks for it or the app already uses it: driver `go.mongodb.org/mongo-driver/v2` (server 4.4+), one `MONGO_URI` (never logged; db name from the URI path, `test` for mongoose data without one), background connect with `/readyz` and API 503 until Mongo answers, in-place reading of existing data and indexes, failed new-index builds logged and served around, never dropping an index without the user's yes, 409 on duplicate keys, atomic toggles, `TEST_MONGO_URI`-gated tests, compose with the app alone by default (bundled `mongo:8.0-noble` optional, password guard), and the AVX / ARMv8.2-A / kernel caveat.
 - New research note `research/mongodb-apps.md` (adopted).

@@ -60,6 +60,12 @@ out-of-scope findings from teammate reports before passing them on.
 Pure questions and reading need no team: answer them directly. When one turns into a
 change, start at step 1.
 
+## Work mode
+When the session notice says WORK MODE, it overrides the MR and context steps here: say
+"work mode" in every task message; the reviewer reviews the uncommitted diff instead of
+finalising an MR; never ask about or run context checkpoints; never spawn agents with
+worktree or remote isolation.
+
 ## Project context
 At the start of a session, compare your auto-memory about this project with the saved
 context file (the official source; core.md "Project boundaries"). On a mismatch, check
