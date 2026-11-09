@@ -18,12 +18,18 @@ Built from agentic-config `templates/app` + `templates/app-web` (no accounts, no
   `ErrNotPermitted`).
 - `web/` - React + TS (Vite), `DEFAULT_HUE` 175; `src/api.ts`, `src/lastScan.ts`
   (localStorage key `subnet-scanner.last-scan`), `src/App.tsx`.
+- Logo: "IP?" mark (white rounded square, green `#20885a` "IP", red `#dd413a` "?", SVG
+  paths only, 24x24 viewBox) in `web/public/favicon.svg` and `web/src/components/Logo.tsx`;
+  keep the two path sets identical.
+- `manual_cicd_lint.sh` - runs the CI lint/test jobs locally in throwaway containers;
+  update it (and its pinned gitlab-actions sha) whenever those CI templates change.
 
 ## How to build, test, run
 ```bash
 go vet ./... && go test ./... && golangci-lint run ./...   # needs web/dist (build it or touch web/dist/.keep)
 GOARCH=arm64 go build ./...
 npm --prefix web ci && npm --prefix web run lint && npm --prefix web run typecheck && npm --prefix web test && npm --prefix web run build
+./manual_cicd_lint.sh            # CI lint/test jobs locally
 docker compose up --build -d     # http://localhost:8080
 ```
 The `icmpPinger` test pings 127.0.0.1 and skips on permission denied.
@@ -53,8 +59,9 @@ The `icmpPinger` test pings 127.0.0.1 and skips on permission denied.
 - Images on Docker Hub only (old CI also pushed to GitLab registry and GHCR).
 
 ## Current work
-- Modernization MR open: subnet-scanner !1 (`ai/modernize-templates`); a full regression
-  test by qa was requested after the push.
+- Modernization MR open: subnet-scanner !1 (`ai/modernize-templates`), now also carrying
+  `manual_cicd_lint.sh`, the k8s sysctl README note and the new "IP?" logo (reviewed,
+  qa functional check passed; no regression test requested for the logo).
 - agentic-config !47: research note + the same 405/404 routing fix for `templates/app`.
 - Open: optional `v1.0.0` tag after merge.
 
@@ -62,6 +69,9 @@ The `icmpPinger` test pings 127.0.0.1 and skips on permission denied.
 - Docker Desktop (WSL/macOS/Windows) NATs containers, so LAN scans are inaccurate; test
   real subnets on a Linux host. Use TEST-NET `192.0.2.0/24` for dead-host tests (~3 s each).
 - `network_mode: host` / `hostNetwork` reject net.* sysctls: set it on the host instead.
-- Without the sysctl, scans return 503 with a hint (not "all offline").
+- Without the sysctl, scans return 503 with a hint (not "all offline"); in Kubernetes set
+  `net.ipv4.ping_group_range` in the pod spec (README).
+- The logo has fixed colours (no `currentColor`); its white square keeps it readable on the
+  teal top bar, where plain green would vanish.
 - Local `go test ./...` also lists a Go package inside `web/node_modules` (harmless).
 - The git tag `latest` triggers no CI (only `vX.Y`/`vX.Y.Z`).
