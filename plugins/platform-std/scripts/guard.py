@@ -21,8 +21,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-from workmode import is_work_mode
-
 PROTECTED = {"main", "master"}
 COMMIT_PREFIX = "AI-ed: "
 BRANCH_PREFIX = "ai/"
@@ -60,27 +58,6 @@ CLUSTER_FLAGS_WITH_VALUE = set(
     "-n --namespace --context --kubeconfig --cluster --user -s --server --token --kube-context "
     "--kube-apiserver --kube-token --registry-config --repository-cache --repository-config".split()
 )
-# Work mode (workmode.py): the user commits and handles PRs; agents only edit the working tree.
-WORK = "Work mode:"
-GIT_OPTS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
-GIT_HISTORY = set(
-    "commit commit-tree push pull merge rebase cherry-pick revert am worktree send-email request-pull "
-    "update-ref send-pack fast-import".split()
-)
-# git [-C dir | -c k=v | --opt[=v]]... <history subcommand> [next word], anywhere in the command text.
-GIT_HISTORY_TEXT = re.compile(
-    r"(?<![\w.-])git(?:\s+(?:-[Cc]\s+\S+|--?[\w-]+(?:=\S+)?))*\s+("
-    + "|".join(sorted(map(re.escape, GIT_HISTORY), key=len, reverse=True))
-    + r")(?![\w.-])(?:\s+(\S+))?"
-)
-PR_API = re.compile(r"pull-?requests|/pulls\b", re.I)
-READ_VERB = re.compile(r"(read|get|list|query|search|view|fetch|export|guide|describe|find|show)(_|$)", re.I)
-GIT_READ = set("log show diff status rev-parse ls-files grep fetch blame".split())  # + remote [-v|get-url]
-WRITE_HINT = re.compile(r">|\btee\b|-delete\b|-exec(dir)?\b|-ok(dir)?\b|-fprint|-fls\b")
-GH_PR_READ = {"view", "list", "diff", "status", "checks"}
-GLAB_MR_READ = {"view", "list", "diff"}
-HTTP_CLIENTS = {"curl", "wget", "http", "https", "xh", "httpie"}
-READ_ONLY = set("cat ls head tail grep rg find wc less file stat".split())
 
 
 def decide(decision: str, reason: str) -> None:
@@ -225,109 +202,6 @@ def cluster_change(command: str) -> str:
     return ""
 
 
-def git_subcommand(tokens: list[str]) -> tuple[str, list[str]]:
-    """("commit", rest) for git in command position (after sudo/env/...), else ("", [])."""
-    for i, tok in enumerate(tokens):
-        if Path(tok).name == "git":
-            if any(not (t in COMMAND_WRAPPERS or t.startswith("-") or "=" in t or t.isdigit()) for t in tokens[:i]):
-                return "", []
-            rest = iter(tokens[i + 1 :])
-            for arg in rest:
-                if arg in GIT_OPTS_WITH_VALUE:
-                    next(rest, None)
-                elif not arg.startswith("-"):
-                    return arg, list(rest)
-            return "", []
-    return "", []
-
-
-def work_violation(tool: str, data: dict, command: str, cwd: str, path: str) -> str:
-    """Deny reason for work mode (agentic-config from GitHub), else ""."""
-    if tool == "EnterWorktree" or (tool == "Agent" and data.get("isolation") in ("worktree", "remote")):
-        return f"{WORK} no git worktrees or remote agents at work. Run the agent in the user's repo folder."
-    if tool == "Artifact" and (data.get("action") or "publish") == "publish":
-        return f"{WORK} nothing is published from work sessions. Give the result in chat or as a local file."
-    # Artifact data/comments and MCP connectors: only reads (fails closed on unknown actions).
-    if tool in ("ArtifactData", "ArtifactComments") and not READ_VERB.match(str(data.get("action") or "")):
-        return f"{WORK} nothing is sent from work sessions. Give the result in chat or as a local file."
-    if tool.startswith("mcp__") and not READ_VERB.match(tool.rsplit("__", 1)[-1]):
-        return f"{WORK} MCP tools may only read at work; nothing is sent from work sessions."
-    repo = os.environ.get("CLAUDE_PLUGIN_OPTION_CONTEXT_REPO_PATH", "")
-    repo = os.path.realpath(os.path.expanduser(repo)) if repo else ""
-
-    def in_repo(p: str) -> bool:
-        p = os.path.realpath(os.path.join(cwd, os.path.expanduser(p)))
-        return bool(repo) and (p == repo or p.startswith(repo + os.sep))
-
-    if tool in ("Edit", "Write", "NotebookEdit") and path and in_repo(path):
-        return f"{WORK} nothing is written to agentic-config (no context or research notes). Report it in chat."
-    if not command:
-        return ""
-    command = HEREDOC_BODY.sub("", command)
-    # Git history anywhere in the text: also inside bash -c '...', eval, ( ... ), find -exec, xargs.
-    for match in GIT_HISTORY_TEXT.finditer(command):
-        if not (match.group(1) == "worktree" and match.group(2) == "list"):
-            return (
-                f"{WORK} no `git {match.group(1)}`. The user commits and opens the PR in Bitbucket: leave "
-                "the changes in the working tree and summarise them in chat."
-            )
-    return work_command_violation(command, cwd, in_repo if repo else None, repo)
-
-
-def work_command_violation(command: str, cwd: str, in_repo, repo: str) -> str:
-    for segment in SEGMENT_SPLIT.split(command):
-        try:
-            tokens = shlex.split(segment.strip(" \t(){}"))
-        except ValueError:
-            tokens = segment.split()
-        if not tokens:
-            continue
-        # Commands inside bash -c "..." / sh -c '...' / eval '...' get the same checks.
-        inner = [tok for i, tok in enumerate(tokens) if i and tokens[i - 1] == "-c"]
-        if Path(tokens[0]).name == "eval":
-            inner.append(" ".join(tokens[1:]))
-        for text in inner:
-            found = work_command_violation(text, cwd, in_repo, repo)
-            if found:
-                return found
-        names = [Path(t).name for t in tokens]
-        for cli, group, read_only in (("gh", "pr", GH_PR_READ), ("glab", "mr", GLAB_MR_READ)):
-            if cli in names:
-                after = tokens[names.index(cli) + 1 :]  # also gh -R owner/repo pr create
-                action = after[after.index(group) + 1 : after.index(group) + 2] if group in after else []
-                if action and action[0] not in read_only:
-                    return f"{WORK} no PRs or MRs; the user opens them in Bitbucket."
-        if names[0] in ("bb", "bitbucket") or (
-            (set(names) & HTTP_CLIENTS or "api" in names) and PR_API.search(segment)
-        ):
-            return f"{WORK} no PRs through a CLI or API; the user opens them."
-        if names[0] == "cd" and len(tokens) > 1:
-            cwd = os.path.join(cwd, os.path.expanduser(tokens[1]))
-            continue
-        if in_repo and touches(tokens, cwd, in_repo, repo):
-            sub, rest = git_subcommand(tokens)
-            git_read = names[0] == "git" and (
-                sub in GIT_READ
-                or (sub == "remote" and all(a in ("get-url", "-v", "--verbose", "origin") for a in rest))
-            )
-            if not (names[0] in READ_ONLY or git_read) or WRITE_HINT.search(segment):
-                return f"{WORK} nothing is written to agentic-config (no context or research notes). Read only."
-    return ""
-
-
-def touches(tokens: list[str], cwd: str, in_repo, repo: str) -> bool:
-    """True when the segment runs inside the agentic-config checkout or names a path in it
-    (absolute, ~/, relative to the tracked cwd, or through a symlink)."""
-    if in_repo(cwd):
-        return True
-    for tok in tokens:
-        for part in re.split(r"[=:]", tok):
-            if part and ("/" in part or part in (".", "..") or os.path.lexists(os.path.join(cwd, part))):
-                if repo in os.path.expanduser(part) or in_repo(os.path.join(cwd, os.path.expanduser(part))):
-                    return True
-    return False
-
-
 def main() -> None:
     event = json.load(sys.stdin)
     tool = event.get("tool_name", "")
@@ -347,11 +221,6 @@ def main() -> None:
             ".substitute holds real sensitive values: only the user reads or edits it. "
             "Tell them which values need a mapping instead.",
         )
-
-    if is_work_mode():
-        reason = work_violation(tool, data, command, cwd, path)
-        if reason:
-            decide("deny", reason)
 
     if command:
         reason = push_violation(command, cwd)

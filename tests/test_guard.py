@@ -6,7 +6,6 @@ import sys
 from pathlib import Path
 
 import pytest
-from marketplace import HOME_CONFIG
 
 GUARD = Path(__file__).resolve().parents[1] / "plugins/platform-std/scripts/guard.py"
 
@@ -30,7 +29,7 @@ def decision(command: str, cwd: Path, tool: str = "Bash", **tool_input: str) -> 
         input=json.dumps(event),
         capture_output=True,
         text=True,
-        env={"AGENTIC_TRUSTED_HOST": "1", "PATH": "/usr/bin:/bin", "CLAUDE_CONFIG_DIR": HOME_CONFIG},
+        env={"AGENTIC_TRUSTED_HOST": "1", "PATH": "/usr/bin:/bin"},
         check=True,
     ).stdout
     return json.loads(out)["hookSpecificOutput"]["permissionDecision"] if out else "allow"

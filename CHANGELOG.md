@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.18 - 2026-11-17
+- platform-std: removed work mode (`scripts/workmode.py`, the guard's work rules, the session-start `WORK MODE` notice, the context-checkpoint skip, the orchestrator/reviewer/rnd/context-checkpoint work-mode clauses, README "Use at work"). The PreToolUse matcher is back to `Bash|Edit|Write|NotebookEdit|Read|Grep|Glob`. Home behaviour is unchanged.
+- Tests no longer pin home mode: `tests/marketplace.py` and `tests/test_workmode.py` removed.
+
 ## 0.3.17 - 2026-11-14
 - `embedded.md`: new section "Classic ESP32 (ESP32-D0WD) with BLE and Wi-Fi": no controller accept list for bonded hosts (no RPA resolution in the classic controller), MITM passkey pairing plus an app-level bond lock instead (verified with Windows), bonds limited with `MYNEWT_VAL_BLE_STORE_MAX_BONDS`, and a custom no-OTA `partitions.csv` with a 2 MB app slot when Wi-Fi and NimBLE are linked on 4 MB boards.
 - New research note `research/esp32-cyd-passman-hid.md` (adopted, verified on a CYD2USB board); the index line of `ble-hid-reconnect-accept-list.md` now says the accept list is S3/C3 only.

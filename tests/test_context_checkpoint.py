@@ -6,7 +6,6 @@ import sys
 from pathlib import Path
 
 import pytest
-from marketplace import HOME_CONFIG
 
 HOOK = Path(__file__).resolve().parents[1] / "plugins/platform-std/scripts/context_checkpoint.py"
 
@@ -22,7 +21,6 @@ def run_hook(tmp_path: Path, sizes: list[int], window: int) -> str:
     event = {"session_id": f"s{len(sizes)}-{window}", "transcript_path": str(transcript)}
     env = {
         "PATH": "/usr/bin:/bin",
-        "CLAUDE_CONFIG_DIR": HOME_CONFIG,
         "CLAUDE_PLUGIN_DATA": str(tmp_path / "data"),
         "CLAUDE_PLUGIN_OPTION_CHECKPOINT_PCT": "40",
         "CLAUDE_PLUGIN_OPTION_CONTEXT_WINDOW_TOKENS": str(window),

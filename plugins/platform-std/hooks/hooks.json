@@ -1,5 +1,5 @@
 {
-  "description": "platform-std: inject standards and saved context, guard git/MR rules and the Windows host, checkpoint context at the threshold; work mode when installed from GitHub",
+  "description": "platform-std: inject standards and saved context, guard git/MR rules and the Windows host, checkpoint context at the threshold",
   "hooks": {
     "SessionStart": [
       {
@@ -14,7 +14,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash|Edit|Write|NotebookEdit|Read|Grep|Glob|Agent|EnterWorktree|Artifact|ArtifactData|ArtifactComments|mcp__.*",
+        "matcher": "Bash|Edit|Write|NotebookEdit|Read|Grep|Glob",
         "hooks": [
           {
             "type": "command",

@@ -2,8 +2,6 @@
 description: Save a flattened snapshot of the current project's context (purpose, architecture, conventions, decisions, current work) to the central agentic-config repo as a GitLab MR, so new sessions start from it. Use only after the user agrees to save it - when asked at the context threshold, after understanding a repo, after finishing a change - or when they ask to save/flatten project context.
 ---
 
-In work mode (session notice), tell the user context saves are off at work and stop.
-
 Project context lives in agentic-config, not in the project: `context/<repo-name>.md`,
 loaded at session start. `<repo-name>` is the basename of `git rev-parse --show-toplevel`.
 `R` is `${user_config.context_repo_path}` written as an absolute path (expand `~`

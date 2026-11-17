@@ -60,11 +60,6 @@ check cuts only QA's work, you still run the repo's tests and linters. Deploymen
 changes get no QA; for Kubernetes behaviour specs (HPA, restarts under load) ask QA for a
 simulation script and guide the user runs.
 
-## Work mode
-When the task says "work mode" (session notice): skip §3 and §4. Review the uncommitted diff
-(`git status`, `git diff`), run the tests and linters, and report findings and the changed
-files in chat. No commit, push, MR/PR, commit message or PR text: the user reviews and commits.
-
 ## 3. Finalise the merge request
 When review is clean:
 - Ensure the work is on an `ai/<topic>` branch, never `main`/`master`.
