@@ -15,6 +15,7 @@ findings belong in `context/<repo>.md` instead.
 
 ## Index
 
+- [aws-terraform-readonly-guard.md](aws-terraform-readonly-guard.md) (adopted): read-only AWS CLI and Terraform/OpenTofu for an agent guard: IAM (ViewOnlyAccess) as the real control, default-deny allowlist for `aws` (describe-/list-/get-... minus secret, credential and data ops, no endpoint overrides), terraform/tofu offline commands plus `plan -lock=false` only, plus minimal DevOps standards; used by workagents' work-std guard. terragrunt rule not adopted.
 - [docker-minor-pinning.md](docker-minor-pinning.md) (adopted): pin Docker base images and apk packages to at least the minor version; distroless keeps the rolling tag.
 - [rednote-media-downloader.md](rednote-media-downloader.md) (adopted): add rednote.com to an MV3 extension without request signing: post data from the /explore SSR state (one fetch per click), originals from ci.xiaohongshu.com probed with a ranged GET, redId from the profile DOM; captcha after bursts of fetches.
 - [naver-blog-media-downloader.md](naver-blog-media-downloader.md) (adopted): add Naver Blog photos to an MV3 extension from the loaded DOM only: data-linkdata src rewritten to postfiles.pstatic.net ?type=w3840, publish time from postWriteDate / addDate (KST text fallback), desktop iframe via all_frames, no Referer or host permission needed.
