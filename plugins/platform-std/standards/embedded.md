@@ -26,3 +26,13 @@ WSL is already prepared: PlatformIO (`uv tool install platformio`), its udev rul
   committed `secrets.example.h`.
 - Web UIs served by the device follow the ESP section of frontend.md.
 - CI builds every environment with `pio run`; flashing happens only locally.
+
+## Classic ESP32 (ESP32-D0WD) with BLE and Wi-Fi
+- The classic ESP32's BLE controller cannot resolve RPAs (NimBLE uses host-based privacy
+  there, unlike S3/C3): never restrict bonded hosts with the controller accept list, or RPA
+  hosts are locked out. Protect a single bond with MITM passkey pairing (DisplayOnly when the
+  board has a screen) and an app-level bond lock that refuses new pairing until the user resets
+  the bond (verified with a Windows host).
+- Limit bonds with `-DMYNEWT_VAL_BLE_STORE_MAX_BONDS=<n>`; `CONFIG_BT_NIMBLE_MAX_BONDS` is ignored.
+- Firmware linking both Wi-Fi and NimBLE is about 1.8 MB on espressif32@8.0.0: on 4 MB boards
+  use a custom no-OTA `partitions.csv` with a 2 MB app slot.

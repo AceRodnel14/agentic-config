@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.17 - 2026-11-14
+- `embedded.md`: new section "Classic ESP32 (ESP32-D0WD) with BLE and Wi-Fi": no controller accept list for bonded hosts (no RPA resolution in the classic controller), MITM passkey pairing plus an app-level bond lock instead (verified with Windows), bonds limited with `MYNEWT_VAL_BLE_STORE_MAX_BONDS`, and a custom no-OTA `partitions.csv` with a 2 MB app slot when Wi-Fi and NimBLE are linked on 4 MB boards.
+- New research note `research/esp32-cyd-passman-hid.md` (adopted, verified on a CYD2USB board); the index line of `ble-hid-reconnect-accept-list.md` now says the accept list is S3/C3 only.
+
 ## 0.3.16 - 2026-11-09
 - platform-std work mode: on when the agentic-config marketplace comes from GitHub (`known_marketplaces.json` source or the local clone's `origin`, `CLAUDE_CONFIG_DIR` aware; new `scripts/workmode.py`). Fails closed: only a non-GitHub git origin counts as home. Home behaviour is unchanged.
 - Work mode guard: denies git history commands (commit, push, pull, merge, rebase, cherry-pick, revert, am, worktree except `list`, send-email, ...), also inside `bash -c`/`eval`; PR/MR creation (`gh pr`, `glab mr`, `bb`, pull-request APIs); `EnterWorktree` and agents with worktree/remote isolation; Artifact publishing, ArtifactData/ArtifactComments writes and non-read MCP tools; any write to the agentic-config checkout (reads stay allowed). The PreToolUse matcher adds `Agent|EnterWorktree|Artifact|ArtifactData|ArtifactComments|mcp__.*`.
