@@ -50,7 +50,8 @@ _Updated: <YYYY-MM-DD> · Status: proposed | adopted | rejected · Repos: <where
   user's own domains and hostnames (public or private), and
   no project-specific findings (those belong in the project's context file).
 - Status starts as `proposed`; set `adopted` or `rejected` when the reviewer decides.
-- Don't commit or push agentic-config; tell the orchestrator the path you wrote, and it
-  tells the user.
+- Don't commit or push agentic-config. The note stays uncommitted until the orchestrator
+  relays the user's choice (discard, this task's MR, or a separate MR). Tell the
+  orchestrator the path you wrote.
 
 You don't change project code or open MRs; implementers build, the reviewer reviews.

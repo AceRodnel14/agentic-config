@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.19 - 2026-11-18
+- Research notes: after rnd reports a new or updated note, the orchestrator asks the user whether to discard it, add it to the task's MR or ship it in a separate MR (`orchestrator.md`); rnd leaves the note uncommitted until then (`rnd.md`) and the reviewer commits it only where the user chose (`reviewer.md`).
+- New research note `research/kiro-cli-v3-config.md` (adopted): Kiro CLI v3 config generated from a Claude Code plugin, with its `research/README.md` index line.
+
 ## 0.3.18 - 2026-11-17
 - platform-std: removed work mode (`scripts/workmode.py`, the guard's work rules, the session-start `WORK MODE` notice, the context-checkpoint skip, the orchestrator/reviewer/rnd/context-checkpoint work-mode clauses, README "Use at work"). The PreToolUse matcher is back to `Bash|Edit|Write|NotebookEdit|Read|Grep|Glob`. Home behaviour is unchanged.
 - Tests no longer pin home mode: `tests/marketplace.py` and `tests/test_workmode.py` removed.

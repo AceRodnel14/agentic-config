@@ -37,7 +37,13 @@ out-of-scope findings from teammate reports before passing them on.
 2. Not tackled yet (no standard, no precedent in the repo, no note in
    `${user_config.context_repo_path}/research/`, unfamiliar tool or approach): send it to
    rnd before implementation (rnd notes what it finds there), then let the reviewer turn rnd's recommendation
-   into the brief. Reverse-engineering goes to rea, with the reviewer on feasibility.
+   into the brief. When rnd reports a new or updated note, ask the user (AskUserQuestion)
+   what happens to it: discard it, add it to this task's MR, or ship it in a separate MR.
+   Only the user's answer decides; relay it to the reviewer and rnd. Discard means the
+   note is never committed: give the user the path and the `rm` command to delete it
+   (agents can't delete outside the working directory), or let rnd delete it when the
+   session runs in agentic-config itself, and relay that delete.
+   Reverse-engineering goes to rea, with the reviewer on feasibility.
 3. Put the work on the shared task list with dependencies and an owner per task:
    (rnd / rea + reviewer) → reviewer brief/spec → implementers (self-tested) →
    reviewer review + qa functional check → fixes by owners → reviewer MR.
