@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-GUARD = Path(__file__).resolve().parents[1] / "plugins/platform-std/scripts/guard.py"
+GUARD = Path(__file__).resolve().parents[1] / "adapters/claude/platform-std/scripts/guard.py"
 
 
 @pytest.fixture

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.1 - 2026-11-22
+- `tests/test_install.py` skips when `bash` is missing: CI's `python3.12-alpine` image has none, so the main pipeline failed after 1.0.0 (and `sync_to_github` was skipped). `install.sh` stays bash; shellcheck still lints it in CI.
+
+## 1.0.0 - 2026-11-22
+- **Breaking: multi-tool layout.** Standards, roles and guard rules are written once in tool-agnostic `core/` (`standards/`, `roles/`, `scripts/guard_rules.py`, `scripts/context.py`); `build.py` (stdlib, `--check`, `--tool`, `--out`) generates each tool's config from `adapters/<tool>/mapping.json` into committed trees (`tests/test_build.py` fails when they're stale or anything is unmapped). The five Claude plugins moved from `plugins/<p>` to `adapters/claude/<p>`; platform-std is now generated from `core/` plus `adapters/claude/source/platform-std/`. Names (marketplace, plugins, agents, skills, userConfig keys) are unchanged. All five plugins are at 1.0.0.
+- New Kiro CLI v3 adapter (`adapters/kiro/`, installed to `~/.kiro`): `platform-std-<role>` agents (orchestrator limited to the seven teammates as subagents, agent-scope deny `permissions`), steering (`core` always, the rest manual, plus Kiro notes), a `PreToolUse` guard that blocks with exit 2 (asks become denies, fails closed) and a `SessionStart` hook printing the saved `context/<repo>.md`.
+- New Google Antigravity adapter, experimental (`adapters/antigravity/`, installed to `~/.gemini/config`): always-on `core` rule plus manual domain rules, `platform-std-<role>` agents (`mainAgent` orchestrator), a `hooks.json` `PreToolUse` guard returning deny/ask JSON (fails closed) and a `SessionStart` hook injecting the saved context. Never writes `GEMINI.md`, `AGENTS.md` or CLI settings.
+- New `install.sh claude|kiro|antigravity`: refuses a stale build; copies (never symlinks), fills `{{KIRO_HOME}}`/`{{AGY_HOME}}`/`{{CONTEXT_REPO}}`, writes only changed files, prunes stale `platform-std-*` files and leaves other files alone; never edits tool settings, permissions or MCP files; stops instead of overwriting a foreign Antigravity `hooks.json`. `claude` runs the marketplace add/update and plugin install/updates.
+- Neutral standards text: `core.md` and `orchestrator.md` no longer name Claude-only tools (question prompt, subagents, local agent memory, browser integration); Claude specifics (AskUserQuestion, Agent tool/SendMessage, auto-memory path, change-scope deletes, chime tones, Claude in Chrome) are in `adapters/claude/source/platform-std/notes/core-claude.md`, appended to the plugin's `core.md`. Kiro and Antigravity get their own notes.
+- README credit line (`core.md` Project boundaries): `_Developed with assistance from AI (<model> in <tool>)._`, adding entries and never removing them; this README and the `templates/app` and `templates/app-accounts` READMEs updated.
+- `core.md`: repos get no tool instruction files at all (`CLAUDE.md`, `GEMINI.md`, `AGENTS.md`, `.kiro/steering/`), not just `CLAUDE.md`.
+- Guard: if one of its own rules crashes, it now blocks the tool call in Claude Code too (was: let it through with an error). Fixed a crash (and fail-open) when `git push -C` was the last word of a command.
+- Stale-plugin warning: for a directory marketplace (plugins read live from the clone, `plugin update` does nothing) it now warns only when the checkout is behind `origin/main` and says to pull and reload; git-sourced marketplaces keep the per-plugin check.
+- `.gitignore`: `!.claude-plugin/` so the moved and generated manifests are tracked.
+- Release skill: run `python3 build.py` and commit the generated trees; post-merge steps split by install (directory marketplace: pull + reload; git marketplace: marketplace and plugin updates; Kiro/Antigravity: rerun `install.sh`).
+- New research note `research/antigravity-config.md` (adopted) and a 2026-11-22 addendum to `research/kiro-cli-v3-config.md`, with their `research/README.md` index lines.
+
 ## 0.3.19 - 2026-11-18
 - Research notes: after rnd reports a new or updated note, the orchestrator asks the user whether to discard it, add it to the task's MR or ship it in a separate MR (`orchestrator.md`); rnd leaves the note uncommitted until then (`rnd.md`) and the reviewer commits it only where the user chose (`reviewer.md`).
 - New research note `research/kiro-cli-v3-config.md` (adopted): Kiro CLI v3 config generated from a Claude Code plugin, with its `research/README.md` index line.

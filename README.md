@@ -1,22 +1,35 @@
 # agentic-config
 
-A Claude Code plugin marketplace holding my shared agents, skills and agent-team
-launchers, plus a flattened "project context" store for my other repos.
+My shared standards, agent team and project context, in one place for several AI coding
+tools: **Claude Code** (a plugin marketplace), **Kiro CLI v3** and **Google Antigravity**
+(experimental). The standards, roles and guard rules are written once in `core/`;
+`build.py` generates each tool's config from them, and `install.sh` installs it.
 
 ```
-.claude-plugin/marketplace.json   marketplace "agentic-config"
-plugins/platform-std/             always-on standards plugin
-  standards/                      core + Go, Python, frontend, containers, GitLab CI, OpenTofu
-  agents/                         orchestrator (main session), reviewer, rnd, qa, rea, backend, frontend, infra
-  settings.json                   makes orchestrator the main-session agent
-  skills/context-checkpoint/      ships project context to context/ as an MR
-  skills/esp-board/               /platform-std:esp-board [start|stop]  (board init via usbipd)
-  hooks/hooks.json + scripts/     session_start, guard, context_checkpoint
-plugins/agent-watch/              mod: animated subagent band + Agents pane (/agent-watch)
-plugins/change-scope/             mod: Changes pane by folder (/changes) + ask-before-delete blast radius
-plugins/burn-meter/               mod: plan usage (5h, 1w) in the band above the prompt; /burn-meter pane with bars
-plugins/chime/                    mod: tones on the Windows host (WSL) when Claude asks or finishes (/chime)
-context/<repo-name>.md            flattened context, one file per consuming repo
+core/                             tool-agnostic source of truth
+  standards/                      core + Go, Python, frontend, containers, GitLab CI, OpenTofu, ESP, apps
+  roles/                          orchestrator (main session), reviewer, rnd, qa, rea, backend, frontend, infra
+  scripts/                        guard_rules.py (check(Call) -> decision), context.py (saved context)
+build.py                          core/ + adapters/<tool>/mapping.json -> generated trees (committed)
+install.sh                        install.sh claude|kiro|antigravity
+.claude-plugin/marketplace.json   marketplace "agentic-config" (sources under adapters/claude/)
+adapters/claude/
+  source/platform-std/            hand-written Claude-only parts: plugin.json, settings.json, hooks, skills,
+                                  scripts (session_start, guard entry, context_checkpoint), notes/core-claude.md
+  platform-std/                   GENERATED always-on standards plugin (never edit by hand)
+    standards/ agents/            from core/ (+ Claude notes appended to core.md)
+    settings.json                 makes orchestrator the main-session agent
+    skills/context-checkpoint/    ships project context to context/ as an MR
+    skills/esp-board/             /platform-std:esp-board [start|stop]  (board init via usbipd)
+    hooks/hooks.json + scripts/   session_start, guard, context_checkpoint
+  agent-watch/                    mod: animated subagent band + Agents pane (/agent-watch)
+  change-scope/                   mod: Changes pane by folder (/changes) + ask-before-delete blast radius
+  burn-meter/                     mod: plan usage (5h, 1w) in the band above the prompt; /burn-meter pane with bars
+  chime/                          mod: tones on the Windows host (WSL) when Claude asks or finishes (/chime)
+adapters/kiro/                    mapping.json, scripts/ (guard, session start), extra/ notes,
+                                  generated/ (mirrors ~/.kiro)
+adapters/antigravity/             mapping.json, scripts/, extra/ notes, generated/ (mirrors ~/.gemini/config)
+context/<repo-name>.md            flattened context, one file per consuming repo (all tools)
 research/<topic>.md               rnd's research notes, one per topic (generic, cross-repo)
 docs/<topic>.md                   runbooks for the user's homelab (placeholders only)
 templates/                        consuming-repo settings, app starters, WSL user settings
@@ -29,10 +42,12 @@ templates/app-backup-all/         optional overlay on app-accounts: POST /api/ba
 
 ## What's enforced vs. what's guidance
 
+In Claude Code (Kiro and Antigravity: see [Other tools](#other-tools-kiro-and-antigravity)):
+
 | Rule | How |
 | :- | :- |
 | Standards and saved project context in every session | `SessionStart` hook prints `standards/core.md` + `context/<repo>.md` |
-| Warn when installed agentic-config plugins are behind `origin/main` | `SessionStart` hook shows a warning with the update commands |
+| Warn when installed agentic-config plugins are behind `origin/main` | `SessionStart` hook shows a warning with the update commands (directory marketplace: when the checkout is behind `origin/main`) |
 | Every session is a team led by the orchestrator; idle teammates stay on standby | plugin `settings.json` (`agent`) + `agents/orchestrator.md` |
 | No push to main/master, no MR merges, `ai/` branches, `AI-ed: ` commit and MR-title prefix | `PreToolUse` guard denies |
 | No cluster changes from here: kubectl/helm only read, render and lint (apply, create, delete, install, upgrade, `--dry-run=server` denied) | `PreToolUse` guard denies |
@@ -43,8 +58,9 @@ templates/app-backup-all/         optional overlay on app-accounts: POST /api/ba
 
 The hooks need `python3` on the machine. If it's missing (e.g. native Windows), they
 fail open with a notice, and Claude Code's normal "ask for permission" default applies.
+If one of the guard's own rules crashes, the guard blocks that tool call (since 1.0.0).
 
-Optional plugins (`k8s-tools`, `frontend-tools`, ...) go in `plugins/<name>/`
+Optional Claude plugins (`k8s-tools`, `frontend-tools`, ...) go in `adapters/claude/<name>/`
 and get their own entry in `marketplace.json`.
 
 ### agent-watch (mod)
@@ -54,7 +70,7 @@ A function-hooks mod: while Claude works, a band above the prompt animates
 lists each one with its type, task, elapsed time, tool calls, last tool, model and, once
 finished, tokens used; without subagents it shows elapsed time, tool calls and last tool.
 The pane opens when a subagent starts; `/agent-watch` opens it any time. Setup is step 4 of the guide below;
-test it with `claude plugin test plugins/agent-watch`.
+test it with `claude plugin test adapters/claude/agent-watch`.
 
 ### change-scope (mod)
 
@@ -70,7 +86,7 @@ A function-hooks mod with two parts:
   Python, Go package path), plus the other files of a deleted Go file's package. A deny
   from your rules or the guard stays a deny.
 
-Test it with `claude plugin test plugins/change-scope`.
+Test it with `claude plugin test adapters/claude/change-scope`.
 
 ### burn-meter (mod)
 
@@ -79,15 +95,15 @@ prompt, beside agent-watch's working line (yellow from 70%, red from 90%). The *
 (one row per window: a bar, percent used and `resets in …`) opens on the session's first
 turn, or with `/burn-meter`. It updates when a window moves; no projection. The desktop sidebar (Environment, Context,
 Changes) is not open to mods. Setup is step 4c below;
-test it with `claude plugin test plugins/burn-meter`.
+test it with `claude plugin test adapters/claude/burn-meter`.
 
 ### chime (mod)
 
 A function-hooks mod for WSL: a short tone on the Windows host when Claude asks a question or
 opens a permission dialog, and another when the main turn finishes with no subagent running.
 `/chime on|off|test`. It runs only two fixed, low-volume `powershell.exe` tone commands (see
-`plugins/chime/README.md`), nothing from input, and does nothing outside WSL. Setup is step 4d
-below; test it with `claude plugin test plugins/chime`.
+`adapters/claude/chime/README.md`), nothing from input, and does nothing outside WSL. Setup is step 4d
+below; test it with `claude plugin test adapters/claude/chime`.
 
 ## Setup on a new machine
 
@@ -183,14 +199,30 @@ Then start a session in any repo:
 
 ### Updating
 
+With the marketplace added from a local clone (a directory marketplace, as above), Claude
+Code reads the plugins straight from the folder, so pulling is the update:
+
 ```bash
-git -C ~/agentic-config pull
-claude plugin marketplace update agentic-config
+git -C ~/agentic-config switch main
+git -C ~/agentic-config pull --ff-only
 ```
 
-Installed plugins update when their `version` changes (every release bumps it); start a
-new session or run `/reload-plugins`. To track the hosted copy instead of a local clone,
-add the marketplace by URL: `claude plugin marketplace add https://gitlab.com/<OWNER>/agentic-config.git`.
+Then start a new session or run `/reload-plugins`. `claude plugin update` isn't needed
+(it reports "nothing to update"), and a pull mid-session takes effect at the next reload.
+`installed_plugins.json` keeps old cache paths for these plugins; they're unused
+(`claude plugin list` shows the real "Read from" folder).
+
+To track the hosted copy instead of a local clone, add the marketplace by URL:
+`claude plugin marketplace add https://gitlab.com/<OWNER>/agentic-config.git`. Those
+installs update when a plugin's `version` changes (every release bumps it):
+
+```bash
+claude plugin marketplace update agentic-config
+claude plugin update platform-std@agentic-config
+```
+
+(and `claude plugin update <mod>@agentic-config` for each installed mod), then restart.
+`./install.sh claude` runs the marketplace add or update and the plugin updates for you.
 
 ## Use in a consuming repo
 
@@ -231,16 +263,74 @@ It works from a git worktree on `origin/main`, so your checkout is left alone. T
 hook loads that file from the last-fetched `origin/main` (no pull needed; falls back to the checkout) into every new session in the repo.
 
 You merge the context MR; it needs no CHANGELOG entry or version bump.
-Run `/platform-std:context-checkpoint` any time to save manually.
+Run `/platform-std:context-checkpoint` any time to save manually. (Claude Code only.)
+
+## Other tools: Kiro and Antigravity
+
+The same standards, roles, guard rules and saved project context, generated from `core/`.
+`install.sh` copies the generated files (never symlinks), fills in the paths, prunes
+`platform-std-*` files it no longer generates, and leaves every other file alone. It
+never edits the tool's settings, permissions or MCP files. Rerun it after every pull.
+
+| | Claude Code | Kiro CLI v3 | Antigravity (experimental) |
+| :- | :- | :- | :- |
+| Installed to | plugin marketplace | `~/.kiro` (`KIRO_HOME`) | `~/.gemini/config` (`AGY_HOME`) |
+| Standards | `core.md` at session start | steering (`core` always, others on demand) | rules (`core` always on, others manual) |
+| Saved project context | `SessionStart` hook | `SessionStart` hook stdout | `SessionStart` hook `injectSteps` |
+| Team | orchestrator + teammates that message each other | orchestrator + subagents that report back only | orchestrator (`mainAgent`) + subagents |
+| Guard (git/MR rules, `/mnt`, `.substitute`) | `PreToolUse` deny/ask | `PreToolUse` exit 2 (asks become denies) + agent `permissions` deny | `PreToolUse` deny/ask JSON |
+| Context checkpoint, esp-board, mods | yes | no | no |
+
+### Kiro CLI v3
+
+```bash
+./install.sh kiro
+kiro-cli settings --global chat.defaultAgent platform-std-orchestrator
+```
+
+Kiro hooks can't ask, so anything the standards say to ask first (Windows executables,
+installs off the trusted host) is blocked; the agent asks in chat and you run it. Not yet
+checked on a real install: the built-in tool names the hook receives, that exit 2 blocks,
+that `SessionStart` output reaches the context, and the model IDs (`kiro-cli chat --list-models`;
+the agents use `claude-opus-5.5` and `claude-sonnet-5.5`).
+
+### Antigravity (experimental)
+
+```bash
+./install.sh antigravity
+```
+
+Then select `platform-std-orchestrator` in `/agents`. If you already have a
+`~/.gemini/config/hooks.json`, install stops and prints the entries to merge by hand.
+It never writes `~/.gemini/GEMINI.md`, `AGENTS.md` or the CLI settings.
+
+Limits, all unconfirmed on a real install:
+- What Antigravity does when a hook crashes or times out isn't documented; the guard
+  blocks on its own errors, but a crash before it runs may let the call through.
+- The App and IDE deny lists live in the UI and can't be generated. The real barrier for
+  `main` is the protected branch on the server.
+- Optional second layer for the CLI, added by hand to `~/.gemini/antigravity-cli/settings.json`:
+  `"permissions": {"deny": ["git push * main", "git push * master", "glab mr merge*"]}`
+  (check the key names against the CLI docs first).
+- Model tiers map to `pro` (orchestrator, reviewer, rea) and `flash` (the rest).
 
 ## Develop
 
+After any change under `core/` or `adapters/`, regenerate and commit the generated trees
+with it (`tests/test_build.py` fails when they're stale):
+
 ```bash
+python3 build.py
+python3 build.py --check
 claude plugin validate .
-claude --plugin-dir ./plugins/platform-std   # try the plugin without installing
-uv run --with pytest pytest tests            # guard hook tests
+claude --plugin-dir ./adapters/claude/platform-std   # try the plugin without installing
+uv run --with pytest pytest tests
 uvx ruff check . && uvx ruff format --check .
+shellcheck install.sh
 ```
+
+Edit `core/` and `adapters/<tool>/source|scripts|extra|mapping.json`, never the generated
+`adapters/claude/platform-std/`, `adapters/kiro/generated/` or `adapters/antigravity/generated/`.
 
 GitLab CI (`.gitlab-ci.yml`) only includes templates from the shared `gitlab-actions`
 repo: `lint_all` (same checks, on merge requests and `main`) and `sync_to_github`.
@@ -253,4 +343,4 @@ Rule: no secrets, tokens or real account IDs anywhere in this repo.
 
 ---
 
-_Developed with assistance from Claude (Claude Opus 5.5, Claude Sonnet 5.5)._
+_Developed with assistance from AI (Claude Opus 5.5 and Claude Sonnet 5.5 in Claude Code)._

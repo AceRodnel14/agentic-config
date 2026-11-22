@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-HOOK = Path(__file__).resolve().parents[1] / "plugins/platform-std/scripts/session_start.py"
+HOOK = Path(__file__).resolve().parents[1] / "adapters/claude/platform-std/scripts/session_start.py"
 PLUGIN_ROOT = HOOK.parents[1]
 
 
@@ -14,21 +14,24 @@ def git(repo: Path, *args: str) -> str:
 
 
 def commit_plugin(repo: Path, version: str, hooks: dict | None = None) -> str:
-    manifest = repo / "plugins/demo/.claude-plugin/plugin.json"
+    manifest = repo / "adapters/claude/demo/.claude-plugin/plugin.json"
     manifest.parent.mkdir(parents=True, exist_ok=True)
     manifest.write_text(json.dumps({"name": "demo", "version": version}))
     if hooks is not None:
-        (repo / "plugins/demo/hooks").mkdir(parents=True, exist_ok=True)
-        (repo / "plugins/demo/hooks/hooks.json").write_text(json.dumps(hooks))
+        (repo / "adapters/claude/demo/hooks").mkdir(parents=True, exist_ok=True)
+        (repo / "adapters/claude/demo/hooks/hooks.json").write_text(json.dumps(hooks))
     git(repo, "add", "-A")
     git(repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", version)
     git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
     return git(repo, "rev-parse", "HEAD")
 
 
-def run_hook(tmp_path: Path, repo: Path, record: dict) -> dict:
+def run_hook(tmp_path: Path, repo: Path, record: dict, marketplace: str | None = None) -> dict:
     config = tmp_path / "config"
     (config / "plugins").mkdir(parents=True, exist_ok=True)
+    if marketplace:  # "directory" or "github": how the agentic-config marketplace was added
+        source = {"source": "directory", "path": str(repo)} if marketplace == "directory" else {"source": marketplace}
+        (config / "plugins/known_marketplaces.json").write_text(json.dumps({"agentic-config": {"source": source}}))
     (config / "plugins/installed_plugins.json").write_text(json.dumps({"plugins": {"demo@agentic-config": [record]}}))
     env = {
         "PATH": "/usr/bin:/bin",
@@ -83,6 +86,36 @@ def test_mod_is_never_flagged(tmp_path):
     commit_plugin(repo, "0.2.0")
     out = run_hook(tmp_path, repo, {"version": "0.1.0", "gitCommitSha": sha})
     assert "systemMessage" not in out
+
+
+def test_directory_source_behind_origin_main_warns_with_pull(tmp_path):
+    repo = make_repo(tmp_path)
+    sha = commit_plugin(repo, "0.1.0")
+    commit_plugin(repo, "0.2.0")
+    git(repo, "reset", "-q", "--hard", sha)  # checkout is behind; origin/main kept the newer commit
+    out = run_hook(tmp_path, repo, {"version": "0.1.0", "gitCommitSha": sha}, marketplace="directory")
+    assert f"git -C {repo} pull --ff-only" in out["systemMessage"]
+    assert "/reload-plugins" in out["systemMessage"]
+    assert "marketplace update" not in out["systemMessage"]
+
+
+def test_directory_source_up_to_date_ignores_stale_record(tmp_path):
+    repo = make_repo(tmp_path)
+    old = commit_plugin(repo, "0.1.0")
+    commit_plugin(repo, "0.2.0")  # checkout and origin/main agree; the install record is old
+    out = run_hook(tmp_path, repo, {"version": "0.1.0", "gitCommitSha": old}, marketplace="directory")
+    assert "systemMessage" not in out
+    out = run_hook(tmp_path, repo, {"version": "0.1.0"}, marketplace="directory")
+    assert "systemMessage" not in out
+
+
+def test_git_source_keeps_record_check(tmp_path):
+    repo = make_repo(tmp_path)
+    old = commit_plugin(repo, "0.1.0")
+    commit_plugin(repo, "0.2.0")
+    out = run_hook(tmp_path, repo, {"version": "0.1.0", "gitCommitSha": old}, marketplace="github")
+    assert "demo 0.1.0" in out["systemMessage"]
+    assert "marketplace update agentic-config" in out["systemMessage"]
 
 
 def run_context_hook(tmp_path: Path, repo: Path) -> str:

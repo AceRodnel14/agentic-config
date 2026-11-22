@@ -1,0 +1,44 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "platform-std-guard-shell",
+      "trigger": "PreToolUse",
+      "matcher": "shell",
+      "action": {
+        "type": "command",
+        "command": "python3 -B \"{{KIRO_HOME}}/platform-std/scripts/kiro_guard.py\""
+      },
+      "timeout": 10
+    },
+    {
+      "name": "platform-std-guard-write",
+      "trigger": "PreToolUse",
+      "matcher": "write",
+      "action": {
+        "type": "command",
+        "command": "python3 -B \"{{KIRO_HOME}}/platform-std/scripts/kiro_guard.py\""
+      },
+      "timeout": 10
+    },
+    {
+      "name": "platform-std-guard-read",
+      "trigger": "PreToolUse",
+      "matcher": "read",
+      "action": {
+        "type": "command",
+        "command": "python3 -B \"{{KIRO_HOME}}/platform-std/scripts/kiro_guard.py\""
+      },
+      "timeout": 10
+    },
+    {
+      "name": "platform-std-session-start",
+      "trigger": "SessionStart",
+      "action": {
+        "type": "command",
+        "command": "python3 -B \"{{KIRO_HOME}}/platform-std/scripts/kiro_session_start.py\" --context-repo \"{{CONTEXT_REPO}}\""
+      },
+      "timeout": 10
+    }
+  ]
+}

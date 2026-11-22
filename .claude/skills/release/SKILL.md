@@ -21,7 +21,11 @@ MRs through the platform-std:context-checkpoint skill, with no CHANGELOG entry o
 ## Record it
 - `CHANGELOG.md`: add or extend `## <version> - <YYYY-MM-DD>` at the top with one line per change.
 - Set `version` in every changed plugin's `.claude-plugin/plugin.json` to `<version>`
-  (installed copies only update when it changes).
+  (installed copies from a git-sourced marketplace only update when it changes). For
+  platform-std that is `adapters/claude/source/platform-std/.claude-plugin/plugin.json`
+  (the generated copy follows); the mods' manifests are in `adapters/claude/<mod>/`.
+- Run `python3 build.py`, commit the generated trees with the change, and check
+  `python3 build.py --check` is clean.
 - Run `claude plugin validate .` (or `npx -y @anthropic-ai/claude-code plugin validate .`)
   and fix errors.
 
@@ -37,7 +41,11 @@ MRs through the platform-std:context-checkpoint skill, with no CHANGELOG entry o
 - The Summary ends with `<p>AI-assisted change (ai/ branch, AI-ed: title).</p>`.
 - Report the MR URL from the push output. Never merge; the user merges.
 - After the MR URL, give the user the post-merge commands in ONE bash block (core.md):
-  `git -C <repo> switch main`, `git -C <repo> pull --ff-only`,
-  `claude plugin marketplace update agentic-config`, then `claude plugin update <plugin>@agentic-config`
-  per plugin whose version changed (none changed: say so, omit those lines); then say to restart
-  Claude Code sessions. `<repo>` is this checkout. The user runs them after merging; never run them yourself.
+  `git -C <repo> switch main`, `git -C <repo> pull --ff-only`, then by install:
+  - Claude Code, directory marketplace (a local clone, the usual setup): nothing more;
+    plugins are read from the folder. Say to restart sessions or run `/reload-plugins`.
+  - Claude Code, git-sourced marketplace: `claude plugin marketplace update agentic-config`, then
+    `claude plugin update <plugin>@agentic-config` per plugin whose version changed (none changed:
+    say so, omit those lines); then restart.
+  - Kiro or Antigravity installed: `<repo>/install.sh kiro` / `<repo>/install.sh antigravity`.
+  `<repo>` is this checkout. The user runs them after merging; never run them yourself.

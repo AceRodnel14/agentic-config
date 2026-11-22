@@ -64,4 +64,4 @@ on the default branch and release tags a test build with a smoke run, the multi-
 image push to Docker Hub and the GitHub sync.
 
 ---
-_Developed with assistance from Claude (<model>)._
+_Developed with assistance from AI (<model> in <tool>)._

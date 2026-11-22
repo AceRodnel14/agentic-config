@@ -1,9 +1,0 @@
-{
-  "name": "change-scope",
-  "version": "0.3.6",
-  "description": "Changes pane grouped by folder, and a blast-radius check that asks before any file deletion and lists files that may depend on it",
-  "author": {
-    "name": "TODO-owner-name"
-  },
-  "types": "./types/index.d.ts"
-}

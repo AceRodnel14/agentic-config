@@ -1,5 +1,5 @@
 # Kiro CLI v3 config (agents, hooks, steering, skills, permissions)
-_Updated: 2026-11-18 · Status: adopted · Repos: work-std plugin (generated kiro/ dir)_
+_Updated: 2026-11-22 (multi-tool addendum at the end) · Status: adopted · Repos: agentic-config 1.0.0 (adapters/kiro, adapters/antigravity)_
 
 **Adopted choices:** copy into ~/.kiro (never symlink, IDE ignores symlinks); no user-scope permissions.yaml; agent-scope permissions used only to restrict the lead's subagents; ask maps to deny; shell check keyed on tool_input.command, not tool_name.
 
@@ -50,3 +50,38 @@ How to generate a global `~/.kiro/` config (agents, hooks, steering, skills, per
 - Guard cannot "ask". Hook cannot stop calls already allowed by policy? (one third-party source, unconfirmed); keep `permissions.yaml` deny as an independent layer.
 - IDE ignoring profile `hooks` field and `.md` agent support in IDE not confirmed; agent profiles may be CLI-only in practice.
 - Model IDs change often; pin none in generated files unless verified with `--list-models`.
+
+## Addendum 2026-11-22: multi-tool restructure (team, context injection, guard, skills)
+**Reviewer decision (adopted with deviations from the recommendation below; these win where they differ):**
+1. context-checkpoint stays Claude-only in 1.0.0: no Kiro steering nudge.
+2. Deny rules go in agent-scope `permissions` in the generated agent files, not a user-scope permissions.yaml (keeps the earlier adopted choice).
+3. Antigravity deviations are recorded in antigravity-config.md.
+4. Not adopted: the fallback of putting per-repo context in the repo's AGENTS.md (or repo `.kiro/steering/`). core.md rules out tool instruction files in repos (CLAUDE.md, GEMINI.md, AGENTS.md, .kiro/steering/, .agents/); per-repo context comes only from the SessionStart hook.
+
+Docs only (kiro.dev, fetched 2026-11-22); nothing installed or run. Anything needing a real install is marked "unconfirmed - user check".
+
+| # | Topic | Finding | Status |
+|---|---|---|---|
+| 1 | Team mapping | Lead = custom agent with `tools: [subagent/<name>, ...]` + `permissions` rule `capability: subagent` (main table). Subagents "return findings to the main agent", run in parallel with isolated context; no numeric parallel limit; no subagent-to-subagent messaging documented. A custom agent that spawns needs `subagent` in tools. https://kiro.dev/docs/custom-agents/subagents/ | confirmed; peer messaging = not documented, treat as unsupported |
+| 1 | Model tiers | `model` front-matter field per agent exists in the config reference; subagents page silent on it. Model list (https://kiro.dev/docs/models/available-models/) has Claude (Fable 5.1, Opus 5.5/5/4.x, Sonnet 5.5/5/4.x, Haiku 5.5/4.5) and non-Claude (GPT-5.6, Grok, Kimi, MiniMax, GLM, DeepSeek, Qwen) plus **Auto** (router, marked recommended). Page names no default; Auto is the recommended one, so the default model may NOT be Claude. | per-agent field confirmed; subagent honouring it, and the default model: unconfirmed - user check |
+| 2 | Session-start injection | SessionStart hook in `~/.kiro/hooks/*.json`: exit 0, stdout added to agent context (doc example uses legacy name `agentSpawn`; hooks/types page does not confirm stdout injection for `SessionStart` by name). Stdin has `cwd`, `session_id`, so the hook can resolve the repo root and print `context/<repo>.md`. https://kiro.dev/docs/hooks/types/ | unconfirmed - user check |
+| 2 | Static alternative | `~/.kiro/steering/*.md` with `inclusion: always` (IDE + CLI) for core.md; AGENTS.md in `~/.kiro/steering/` or repo root is always included, no modes. `fileMatch` gates on file path only and cannot select a per-repo file; `#[[file:]]` docs say nothing on absolute/`~` paths. https://kiro.dev/docs/steering/ | confirmed |
+| 2 | Recommendation | core.md as global steering (static, robust); per-repo context via SessionStart stdout by cwd; if stdout injection fails, put the per-repo file into the repo's own AGENTS.md. | proposed |
+| 3 | Guard port | PreToolUse, exit 2 + stderr (main table). Tool IDs: Tools page `execute_bash` (`execute_pwsh` on Windows CLI V3), `fs_write`, `fs_append`, `str_replace`, `delete_file`; built-in-tools page lists `shell`, `write`, `read`. Still conflicting; hook docs document matcher tags `read write shell web spec`, so match the `shell`/`write` tags and key on `tool_input.command`. https://kiro.dev/docs/tools/ , https://kiro.dev/docs/reference/built-in-tools/ | conflicting (tool_name); tags confirmed |
+| 3 | Non-2 exit codes | Exit-codes page re-read: "Any other non-zero: Hook failed; STDERR shown as warning". Hooks page silent. Earlier "any non-zero blocks" claim stays conflicting. Always exit 2. | confirmed per exit-codes page |
+| 3 | Enforceable? | Git/MR rules and path guard (a host-mount path rule): enforceable for the shell and write tools via PreToolUse exit 2, plus `permissions.yaml` shell deny globs as independent layer (compound commands split, unparseable blocked). Not enforceable: anything reaching the shell via a tool not matched, a hook that does not load (fail-open on non-2 errors), "ask" semantics. Unmatched `tool_name` makes the hook inert until real payload checked: unconfirmed - user check. | partly enforceable |
+| 3 | New since 11-18 | IDE 1.4.236 (2026-11-18): Permission Request hook and Pre Tool Use hooks can change tool input; skill import from GitLab. CLI 3.5.0 (2026-11-17): VPC cloud sessions, MCP org sign-in. Enterprise sandbox controls 2026-11-17. https://kiro.dev/changelog/ . Nothing on tool_name, exit codes, symlinks. | confirmed |
+| 3 | context-checkpoint prompt hook | UserPromptSubmit: CLI hooks cannot block (IDE can). Prompt text is env `USER_PROMPT` for shell actions; stdin fields and stdout injection undocumented. https://kiro.dev/docs/hooks/types/ | injection unconfirmed - user check; fallback: steering text telling the agent to offer the checkpoint at the threshold |
+| 4 | Skills | `~/.kiro/skills/<n>/SKILL.md`: IDE and CLI both load; workspace wins; custom agents do not load skills by default, add `skill://~/.kiro/skills/*/SKILL.md` to `resources`. Symlinks not mentioned (IDE bug in main table): copy. https://kiro.dev/docs/skills/ | confirmed |
+
+Mapping, core item -> Kiro:
+| Core item | Kiro target | Notes |
+|---|---|---|
+| standards/*.md | `~/.kiro/steering/<n>.md`, `inclusion: always` (domain ones could be `auto`) | copy, add front matter |
+| role prompts (orchestrator + 7) | `~/.kiro/agents/<name>.md` | lead lists `subagent/<name>` |
+| skills | `~/.kiro/skills/<n>/SKILL.md` + `skill://` in agent resources | copy |
+| guard check(event) | `~/.kiro/hooks/guard.json` PreToolUse + adapter | exit 2 only; ask -> deny |
+| per-repo context | SessionStart stdout by cwd, else repo AGENTS.md | injection unconfirmed |
+| context-checkpoint nudge | steering text | CLI prompt hook cannot block or reliably inject |
+| model tiers | `model:` in agent front matter | IDs unverified |
+Cannot map: peer messaging between teammates (report-to-lead only); PreToolUse ask; symlinks; guaranteed prompt-time injection in CLI; Claude as default model (Auto is recommended).

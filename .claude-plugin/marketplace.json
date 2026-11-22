@@ -7,31 +7,31 @@
   "plugins": [
     {
       "name": "platform-std",
-      "source": "./plugins/platform-std",
+      "source": "./adapters/claude/platform-std",
       "description": "Always-on standards: orchestrator-led team (reviewer, rnd, qa, rea, backend, frontend, infra), context checkpointing",
       "category": "standards"
     },
     {
       "name": "agent-watch",
-      "source": "./plugins/agent-watch",
+      "source": "./adapters/claude/agent-watch",
       "description": "Animated view of running subagents: live band above the prompt and an Agents pane (/agent-watch)",
       "category": "productivity"
     },
     {
       "name": "change-scope",
-      "source": "./plugins/change-scope",
+      "source": "./adapters/claude/change-scope",
       "description": "Changes pane grouped by folder (/changes) and a blast-radius prompt before any file deletion",
       "category": "productivity"
     },
     {
       "name": "burn-meter",
-      "source": "./plugins/burn-meter",
+      "source": "./adapters/claude/burn-meter",
       "description": "Plan usage (5h, 1w percent) in the band above the prompt, and a /burn-meter pane with bars and time to reset",
       "category": "productivity"
     },
     {
       "name": "chime",
-      "source": "./plugins/chime",
+      "source": "./adapters/claude/chime",
       "description": "Tones on the Windows host (from WSL) when Claude asks a question or finishes; /chime on|off|test",
       "category": "productivity"
     }

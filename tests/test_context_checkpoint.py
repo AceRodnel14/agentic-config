@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-HOOK = Path(__file__).resolve().parents[1] / "plugins/platform-std/scripts/context_checkpoint.py"
+HOOK = Path(__file__).resolve().parents[1] / "adapters/claude/platform-std/scripts/context_checkpoint.py"
 
 
 def run_hook(tmp_path: Path, sizes: list[int], window: int) -> str:

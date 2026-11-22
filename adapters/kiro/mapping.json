@@ -1,0 +1,108 @@
+{
+  "tool": "kiro",
+  "out": "adapters/kiro/generated",
+  "standards": {
+    "dest": "steering/platform-std-{name}.md",
+    "ref": "{{KIRO_HOME}}/steering/platform-std-{name}.md",
+    "front_matter": {
+      "core": {"inclusion": "always"},
+      "*": {"inclusion": "manual"}
+    }
+  },
+  "roles": {
+    "dest": "agents/platform-std-{name}.md",
+    "quote_front_matter": true,
+    "models": {"opus": "claude-opus-5.5", "sonnet": "claude-sonnet-5.5"},
+    "front_matter": {
+      "*": {
+        "name": "platform-std-{name}",
+        "tools": ["read", "write", "shell", "web"],
+        "resources": [
+          "file://{{KIRO_HOME}}/steering/platform-std-core.md"
+        ],
+        "permissions": [
+          {
+            "capability": "shell",
+            "match": ["git push * main", "git push * master", "git push * HEAD:main", "glab mr merge*", "* /mnt/*"],
+            "effect": "deny"
+          }
+        ]
+      },
+      "orchestrator": {
+        "tools+": [
+          "subagent/platform-std-backend",
+          "subagent/platform-std-frontend",
+          "subagent/platform-std-infra",
+          "subagent/platform-std-qa",
+          "subagent/platform-std-rea",
+          "subagent/platform-std-reviewer",
+          "subagent/platform-std-rnd"
+        ],
+        "permissions+": [
+          {
+            "capability": "subagent",
+            "match": [
+              "platform-std-backend",
+              "platform-std-frontend",
+              "platform-std-infra",
+              "platform-std-qa",
+              "platform-std-rea",
+              "platform-std-reviewer",
+              "platform-std-rnd"
+            ],
+            "effect": "allow"
+          }
+        ]
+      }
+    }
+  },
+  "rewrites": [
+    ["platform-std:", "platform-std-"],
+    ["${user_config.context_repo_path}", "{{CONTEXT_REPO}}"]
+  ],
+  "append": {"core": "adapters/kiro/extra/steering/platform-std-kiro.md"},
+  "copy": [
+    ["core/scripts/guard_rules.py", "platform-std/scripts/guard_rules.py"],
+    ["core/scripts/context.py", "platform-std/scripts/context.py"],
+    ["adapters/kiro/scripts/kiro_guard.py", "platform-std/scripts/kiro_guard.py"],
+    ["adapters/kiro/scripts/kiro_session_start.py", "platform-std/scripts/kiro_session_start.py"]
+  ],
+  "files": {
+    "hooks/platform-std.json": {
+      "version": "v1",
+      "hooks": [
+        {
+          "name": "platform-std-guard-shell",
+          "trigger": "PreToolUse",
+          "matcher": "shell",
+          "action": {"type": "command", "command": "python3 -B \"{{KIRO_HOME}}/platform-std/scripts/kiro_guard.py\""},
+          "timeout": 10
+        },
+        {
+          "name": "platform-std-guard-write",
+          "trigger": "PreToolUse",
+          "matcher": "write",
+          "action": {"type": "command", "command": "python3 -B \"{{KIRO_HOME}}/platform-std/scripts/kiro_guard.py\""},
+          "timeout": 10
+        },
+        {
+          "name": "platform-std-guard-read",
+          "trigger": "PreToolUse",
+          "matcher": "read",
+          "action": {"type": "command", "command": "python3 -B \"{{KIRO_HOME}}/platform-std/scripts/kiro_guard.py\""},
+          "timeout": 10
+        },
+        {
+          "name": "platform-std-session-start",
+          "trigger": "SessionStart",
+          "action": {
+            "type": "command",
+            "command": "python3 -B \"{{KIRO_HOME}}/platform-std/scripts/kiro_session_start.py\" --context-repo \"{{CONTEXT_REPO}}\""
+          },
+          "timeout": 10
+        }
+      ]
+    }
+  },
+  "token_allow": ["CLAUDE.md"]
+}
