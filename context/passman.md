@@ -1,12 +1,12 @@
 # passman
-_Last checkpoint: 2026-11-02_
+_Last checkpoint: 2026-11-18_
 
 ## Purpose
 Small self-hosted password manager (replacing Nextcloud Passwords): nested folders, click-to-copy,
 passphrase generator, password health shields, custom fields, JSON / AES-zip backup and restore,
 per-account appearance (light/dark/auto + accent hue). Restore takes a picked or drag-and-dropped
 `.json` / `.zip` backup (`web/src/pages/Backup.svelte`; other files show an error, a file dropped
-elsewhere on the page is ignored). Never contacts the internet at runtime.
+elsewhere on the page is ignored). Installable as an app (PWA) from 1.1.0. Never contacts the internet at runtime.
 
 ## Stack and layout
 - Go 1.26 (flat `package main` at the root: `main.go`, `server.go`, `db.go`, `auth.go`, `vault.go`,
@@ -15,6 +15,8 @@ elsewhere on the page is ignored). Never contacts the internet at runtime.
 - Svelte 5 + Vite UI in `web/` (built into `web/dist`, embedded). Theme: `web/src/lib/themeVars.js`
   (`DEFAULT_HUE` 201, `fitWhite`/`fitOn` contrast fitting), `web/src/app.css` defaults kept in sync
   by `web/scripts/check-theme.mjs`; `web/public/theme-init.js` sets the theme before first paint.
+- PWA (1.1.0): `web/public/manifest.json` + `icon-192.png`, `icon-512.png` (transparent),
+  `icon-maskable-512.png`, `apple-touch-icon.png` (white bg); head tags in `web/index.html`.
 - Postgres 18 (`postgres:18.6-alpine3.24` in compose); tables created at startup.
 
 ## How to build, test, run
@@ -35,7 +37,8 @@ elsewhere on the page is ignored). Never contacts the internet at runtime.
 ## Deploy target
 Docker / Compose (app + Postgres), multi-arch amd64/arm64, apps.md image `<hub-user>/passman`
 (default tag `latest`; `vX.Y` / `vX.Y.Z` to pin). Plain HTTP :8080 (`LISTEN_ADDR`), reverse proxy
-for HTTPS with `SECURE_COOKIE=true`. GitLab repo on gitlab.com mirrored to the GitHub user from
+for HTTPS with `SECURE_COOKIE=true`. The user's deployment sits behind Traefik (TLS ends there,
+HTTPS only, no auth layer in front); the user keeps `SECURE_COOKIE` at its default. GitLab repo on gitlab.com mirrored to the GitHub user from
 apps.md; CI = gitlab-actions `templates/app.yml` (smoke run on from 1.0.0).
 
 ## Conventions
@@ -57,18 +60,19 @@ apps.md; CI = gitlab-actions `templates/app.yml` (smoke run on from 1.0.0).
   until ready; every `/api/*` returns 503 JSON + `Retry-After: 5` while the DB is unavailable
   (startup gate `requireDB` and runtime mapping `serverError`/`dbUnavailable` in `server.go`);
   the UI retries the initial `/api/state` on 503; graceful SIGTERM; `reset-password` CLI stays fail-fast.
+- 1.1.0 PWA (research note `research/pwa-installable-app.md`): manifest only, no service worker
+  (no offline caching of vault data; Chrome/Edge install without one). Named `manifest.json`
+  because Go's mime table has no `.webmanifest` type and nosniff is set; no CSP/Go change needed.
+  Static theme colours (light `#f1f6f9`, dark `#0f161a`), not following the in-app toggle or hue.
+  Icons generated once from `favicon.svg` with `rsvg-convert`/`magick -strip`, committed; no npm
+  PWA plugin.
 
 ## Current work
-- MR !5 (`ai/1.0.0`, replaces the closed !3, which already held the former !4): major release
-  1.0.0 (was going to be 0.2.2): compose, app.yml CI, docs, light default theme, AA link colour,
-  minor-pinned images, empty secrets in `.env.example`, MIT LICENSE, DB retry, `/readyz`, 503
-  handling, graceful shutdown, POSTGRES_PASSWORD guard (`7874cf2`), version in the startup log
-  (`c60239e`), drag-and-drop restore (`4dfb430`), `manual_cicd_lint.sh` (`20fd9b2`; no
-  `.dockerignore` line: the Dockerfile copies only `*.go`, `web/`, go.mod/go.sum). Regression 2026-11-02 in Docker: every area passed (vault, generator, shields, JSON
-  and AES-zip backups, IP allow-list, reset CLI, AA contrast, Playwright UI, no egress).
-  Merge after gitlab-actions !7 and the gitlab-actions change that pushes `latest`; then tag
-  `v1.0` / `v1.0.0`.
-- Released so far: tags `v0.1`, `v0.2` (code 0.2.1).
+- MR !6 (`ai/1.1.0`, commit `787b6b2`): minor release 1.1.0, installable app (manifest, icons, head
+  tags, README "Install as an app", CHANGELOG, dockerdesc). Reviewer: no findings; qa functional
+  check passed (Chromium installability errors none, login, CSP unchanged). Not tried on real
+  iOS/macOS/Android devices. After merge: tag `v1.1` / `v1.1.0`.
+- 1.0.0 (MR !5) is merged to main; tags `v1.0` / `v1.0.0` not pushed yet (remote has `v0.1`, `v0.2`).
 - Open (not planned): npm audit advisories in dev-only tooling (eslint/minimatch, deepmerge);
   if the DB drops while the page is in use, later actions show an error until reload.
 
@@ -78,3 +82,7 @@ apps.md; CI = gitlab-actions `templates/app.yml` (smoke run on from 1.0.0).
 - `go test ./...` and plain `golangci-lint run` locally walk `web/node_modules` (flatted's Go file); use `.` / `./*.go`.
 - `context.DeadlineExceeded` maps to 503, so a timed-out slow query also answers 503.
 - Node 22 reaches end of life April 2027 (build stage only).
+- spaHandler answers any missing file with index.html (200), so a missing `manifest.json` shows as a
+  JSON parse error, not a 404.
+- PWA install needs HTTPS (or `localhost`); not offered on `http://<host>:8080`. iOS home-screen app
+  has its own storage (log in again). Firefox desktop has no install.
