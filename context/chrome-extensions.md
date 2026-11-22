@@ -1,5 +1,5 @@
 # chrome-extensions
-_Last checkpoint: 2026-11-08_
+_Last checkpoint: 2026-11-22_
 
 ## Purpose
 Personal Chrome Manifest V3 extensions, loaded unpacked in Chromium browsers (Chrome, Brave, Edge, Chromium) on
@@ -48,7 +48,10 @@ Windows and Linux. No store publishing.
   Parser unit tests (Node 20+): `node --test media-downloader/tools/tests/*.test.js` (the bare directory form fails on
   Node 24; tests set `process.env.TZ` per case, so they pass in any zone).
   Smoke runner unit tests: `PYTHONDONTWRITEBYTECODE=1 uv run --with pytest --with playwright==<pin> pytest -p no:cacheprovider media-downloader/tools/smoke`.
-  exiftool helper tests (pytest isn't installed system-wide): `PYTHONDONTWRITEBYTECODE=1 EXIFTOOL_DIR=<exiftool dir> EXIFTOOL_TEST_MP4=<small .mp4> uv run --with pytest pytest -p no:cacheprovider media-downloader/tools/tests/test_exiftool_helper.py`.
+  exiftool helper tests (pytest 9 is installed system-wide via apt `python3-pytest` since 2026-11-21, so `python3 -m pytest`
+  works too): `PYTHONDONTWRITEBYTECODE=1 EXIFTOOL_DIR=<exiftool dir> EXIFTOOL_TEST_MP4=<small .mp4> python3 -m pytest -p no:cacheprovider media-downloader/tools/tests/test_exiftool_helper.py`.
+- Links for interactive checks: the user fills `test-links.csv` in the main checkout's root (id, site, what, url,
+  notes; git-ignored locally via `.git/info/exclude`, never committed). Read it before asking for specific pages.
 - Exiftool helper for the test profile: `native/install.sh --profile-dir ~/.mediadownloader-chrome-profile`
   (re-run after the folder moves; see Gotchas for worktrees).
 
@@ -61,7 +64,7 @@ None: unpacked extensions on the user's browsers. Windows users may load a copy 
   sync. MRs from an `ai/` branch in a separate worktree, so the user's checkout stays untouched.
 - Folder names are kebab-case (renamed 2026-10); manifest names unchanged (`mediadownloader`, `download-organizer`,
   `Passman`).
-- Bump `media-downloader/manifest.json` on behaviour changes (minor for new features, patch for fixes; now 0.3.1).
+- Bump `media-downloader/manifest.json` on behaviour changes (minor for new features, patch for fixes; now 0.3.2 on !7).
   No CHANGELOG: release notes are bullets under media-downloader README "After any update".
 - `ruff.toml` targets py37 (exiftool helper); `[per-file-target-version]` sets py311 for `media-downloader/tools/smoke/*.py`.
 - Docs sweep: adding a site or browser updates the root README (table + section), media-downloader README,
@@ -97,31 +100,32 @@ None: unpacked extensions on the user's browsers. Windows users may load a copy 
 - Filename `createdDate` = `MDSettings.formatDate` (`shared/settings.js`): local time + offset, `2026-11-08T134711+0800`,
   seconds truncated (0.3.1, user's choice; before: UTC `….000Z`), same as the helper's `local_stamp()`. Old files keep
   `Z` names, so name order isn't strictly chronological across versions or DST/zone changes.
-- RedNote (`sites/rednote.js`, id `rednote`): profile and post-tile buttons on `/user/profile/*` and
-  `/discovery/item/*`; `username` = the rednote ID (`.user-redId` / page state, never the 24-hex id or nickname);
-  one same-origin `/explore/<id>` fetch per click, no prefetch or retry; a captcha redirect gives "security check".
-  Originals are checked by the background with a ranged GET (`Range: bytes=0-0`) on `ci.xiaohongshu.com` (host
-  permission approved by the user), falling back to the 1080 px version. See research/rednote-media-downloader.md.
+- RedNote (`sites/rednote.js`): `username` = the rednote ID (never the 24-hex id or nickname); one `/explore/<id>`
+  fetch per click, no prefetch/retry; originals via a ranged GET on `ci.xiaohongshu.com`, 1080 px fallback.
+  See research/rednote-media-downloader.md.
 - Naver: every `*.naver.com` site uses the website token `naver` (`websiteName`), each Naver site gets its own
   SITES id, `sites/<id>.js` and host folder. Shared Naver helpers move to a file only when a second Naver site exists.
-- Naver Blog (`sites/naver-blog.js`, id `naver-blog`, folder `blog.naver.com`, also m.blog): one button per photo
-  (`.se-main-container a.__se_image_link[data-linkdata]` JSON), one file per click, no new tabs, no new permissions.
-  URL rewritten to `postfiles.pstatic.net` + `?type=w3840` (the largest size; mblogthumb-phinf 404s on w3840), no
-  Referer needed. `all_frames: true` on this entry only (desktop post is in same-origin `#mainFrame`, PostView.naver);
-  buttons only where the post container exists. Date from desktop `postWriteDate` / mobile `#_post_property[addDate]`
-  (epoch ms), KST text fallback; filename date local with offset like other sites; always `_<n>` (0-based photo position);
-  photos only (stickers, oglink cards skipped); extension from the URL (jpeg→jpg). See
-  research/naver-blog-media-downloader.md.
-- Naver Entertain (`sites/naver-entertain.js`, id `naver-entertain`, folder `entertain.naver.com`, match
-  m.entertain only; desktop 307-redirects): `<user>` = press `hname` from the RSC data (spaces removed), then logo
-  alt, else refuse; date `serviceDatetime` (KST, never `modifyDatetime`), DOM 입력 fallback; image = URL without
-  query (original); fotorama viewer: footer press/date, `_<file number>`, polls 100 ms/2 s until footer and image
-  agree. See research/naver-entertain-media-downloader.md.
+- Naver Blog (`sites/naver-blog.js`, also m.blog): one button per photo, one file per click, `postfiles.pstatic.net`
+  `?type=w3840`, `all_frames: true` (desktop post is in `#mainFrame`), always `_<n>`, photos only.
+  See research/naver-blog-media-downloader.md.
+- Naver Entertain (`sites/naver-entertain.js`, m.entertain only): `<user>` = press `hname`, date `serviceDatetime`
+  (KST, never `modifyDatetime`), image URL without query; fotorama viewer waits until footer and image agree.
+  See research/naver-entertain-media-downloader.md.
+- X (0.3.2): X serves an old React/Redux app (`responsive-web`, `data-testid` markup, `main.*.js`) or a new one
+  (`x-web`, Tailwind, `data-engagement-action`, no page data reachable), even to the same account between loads.
+  Both are supported side by side, never keyed on Tailwind classes: `barKind` / `idFromArticle` in `sites/x.js`
+  (new-UI id from the reply control `/compose/post?in_reply_to=<id>` or `/status/<id>/analytics`; a quoted post's plain
+  link is never taken). New UI: one `TweetResultByRestId` API lookup per click (built-in queryId `DOC` in `sites/x.js`,
+  `BUILT_IN` in `tools/diagnose-x.js`). `diagnose-x.js` reports which UI and downgrades old-UI-only rows in the new one.
+  Details: media-downloader/context.md "Two web apps".
 
 ## Current work
-- 0.3.0 merged (!5). MR !6 (`ai/0.3.1-local-filename-time`, worktree `chrome-extensions-wt-0.3.1`, 0.3.1), awaiting the user's merge:
-  filenames in local time with offset. Reviewed; functional check PASS (Instagram, Naver Blog downloads, Settings);
-  YYMMDD live check not run (unit-tested). Next: more Naver sites in a new MR.
+- 0.3.1 merged (!6). Compatibility check 2026-11-21 on 0.3.1: YouTube, Reddit, RedGifs, Reddit YYMMDD title date,
+  Instagram tile + diagnose, X media tiles PASS; X post buttons FAILed (new X web app).
+- MR !7 (`ai/0.3.2-x-new-ui`, worktree `chrome-extensions-wt-0.3.2`, 0.3.2), awaiting the user's merge: X post buttons
+  in both X web apps, queryId updated to the one X reported (user's OK), diagnose-x per UI. Reviewed; QA PASS in the
+  new UI. Untested: old UI after the queryId change (feature list not compared), repost, quote-only post, GIF, new-UI
+  `unlike` value (assumed). User declined a regression test. Next: more Naver sites in a new MR.
 - Follow-ups (open):
   - RedNote post tiles: "RedNote asks for a security check" (captcha); post downloads and exiftool on RedNote files
     untested. Profile picture works.
@@ -129,8 +133,12 @@ None: unpacked extensions on the user's browsers. Windows users may load a copy 
     refusal is unit-tested only (throttled live test waited correctly); the `/photo/viewer?albumId=` page is
     unsupported (ask the user how they reach the viewer).
   - Future improvements (Naver): GIFs, stickers, videos, old SmartEditor 2 blog posts.
-  - X diagnose FAIL "queryId TweetResultByRestId CHANGED"; `sites/x.js` needs an update, user to decide. Until then
-    a full smoke run exits 1.
+  - Smoke `x-nasa-post` (index 0 is a large video, over the 60 s timeout) and `x-nasa-tile` (X re-renders the grid
+    between pointerdown and mousedown) fail on 0.3.1 and 0.3.2 alike: runner timing, fix in `cases.toml`/`smoke.py`.
+    Until then a full smoke run exits 1.
+  - Not yet tried for lack of links: Instagram story/highlight/carousel-with-video/YYMMDD caption, RedNote posts,
+    Naver Blog and Naver Entertain pages, Reddit gif-video/crosspost/gallery clicks (see `test-links.csv`).
+  - `~/Image-ExifTool-13.59/exiftool` is not executable; tests ran it via `perl`.
   - Low: `tools/diagnose-reddit.js` lookup helper could validate the id and catch non-JSON.
   - User's agentic-config main checkout has untracked draft research notes; delete them after !42/!43 merge.
 - Accepted: the smoke runner attaches to the only candidate tab when no tab was opened at the prompt; logged-out
@@ -156,4 +164,6 @@ None: unpacked extensions on the user's browsers. Windows users may load a copy 
 - The test profile's exiftool helper is registered to the main checkout: if that checkout is behind origin/main, test
   downloads get the old helper's dates (e.g. UTC wall-clock before 0.3.0). Pull main, or to test a worktree's helper
   re-register it with `native/install.sh --profile-dir …` (user's OK) and switch it back afterwards.
+- X downloads in the new web app can take minutes on large videos; wait 2+ min for the final toast, and keep the tab
+  open until it shows (closing it mid-batch left truncated `.crdownload` files).
 - Filename and file dates use the browser's and the helper's own zones; a WSL Chrome with another `TZ` would disagree.
