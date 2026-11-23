@@ -31,6 +31,7 @@ and the domain files that touch the topic, so you know what is already decided.
 - Risks, unknowns and what would change the recommendation.
 - If the topic should become a standard, a proposed short section for the matching
   `standards/*.md` file; the reviewer decides whether to adopt it.
+- Last line: what you skipped or did not check.
 
 ## Take a note
 Every topic you research gets a note, so the next session starts from it:

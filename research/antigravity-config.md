@@ -1,5 +1,5 @@
 # Google Antigravity config (rules, skills, agents, hooks, MCP, permissions)
-_Updated: 2026-11-22 · Status: adopted · Repos: agentic-config 1.0.0 (adapters/kiro, adapters/antigravity)_
+_Updated: 2026-11-22 (addendum: MCP and subagent tool names in hooks) · Status: adopted · Repos: agentic-config 1.0.0 (adapters/kiro, adapters/antigravity)_
 
 **Reviewer decision (adopted with three deviations from the recommendation below; these win where they differ):**
 1. context-checkpoint stays Claude-only in 1.0.0: no PreInvocation hook, no Kiro steering nudge.
@@ -56,6 +56,19 @@ How to generate a global (user-level) Antigravity config from the tool-agnostic 
 - Fast-moving product (App 2.31 to 2.34 in two weeks); docs and behaviour drift.
 - Orchestrator + 7 teammates maps natively (`invoke_subagent` + custom agents, peer `send_message`), but "lead only delegates" is prompt convention, not enforced.
 - A non-Claude default model is likely (Gemini), so the README credit line should not assume Claude.
+- Guard matcher: always set `matcher` explicitly (omitting it is undocumented). A guard that must block MCP tools (for example an AWS MCP server) has to match both the eager name `mcp_<server>_<tool>` and the lazy wrapper `call_mcp_tool` (inspect `ServerName`/`ToolName`/`Arguments`); which name hooks see for lazy tools is unconfirmed - user check. See the addendum below.
+- A subagent spawned with `Workspace: branch` works in an isolated git worktree, so path/cwd checks in the guard must not assume the main workspace path; arg key casing in hook payloads unconfirmed - user check.
+
+## Addendum 2026-11-22: MCP and subagent tool names in hooks
+Re-fetched 2026-11-22 from https://antigravity.google/docs/hooks , /docs/mcp , /docs/subagents (summariser paraphrase, plus short quotes). Docs only, nothing run.
+
+| # | Point | Finding | Status |
+|---|---|---|---|
+| 1 | Matcher | Hooks page: for PreToolUse/PostToolUse "you can use a regular expression in the `matcher` field"; `""` or `"*"` matches all tools; matcher ignored for SessionStart, PreInvocation, PostInvocation, Stop. Behaviour when `matcher` is omitted is not stated. | regex and `""`/`"*"` confirmed; omitted = unconfirmed - user check |
+| 2 | MCP tool names | MCP page: tools are lazy by default; with `"eager": true` the tool is registered as `mcp_<serverName>_<toolName>` and called directly. Lazy tools are called "through the built-in `call_mcp_tool` tool (passing `ServerName`, `ToolName`, and `Arguments`)"; schemas stored at `<app-data-dir>/mcp/<serverName>/<toolName>.json`. If schema files cannot be written, all of that server's tools fall back to eager. The hooks page does not mention either name; which name a PreToolUse hook sees for a lazy call is not documented (most likely `call_mcp_tool` with the real target in `toolCall.args`). Permission rules use `mcp(server/tool)`, `mcp(server/*)`, `mcp(*)`. | eager name and `call_mcp_tool` args confirmed (MCP page); hook-visible name for lazy tools unconfirmed - user check |
+| 3 | `invoke_subagent` args | Hooks page (Agent collaboration): "Arguments: `Subagents` (array of specs with `Prompt`, `Role`, `TypeName`, `Workspace` (optional))" (PascalCase). Subagents page: `Workspace` values `inherit`, `branch` ("isolated Git worktree", cleaned up when the subagent is killed), `share`; it defines no argument schema itself. Hooks page says hook I/O field names are camelCase, which may or may not cover tool-arg keys inside `toolCall.args`. | list/spec fields and values confirmed; casing inside hook payload unconfirmed - user check |
+
+Mapping note: a generated guard hook for Antigravity should (a) set `matcher` explicitly, for example `run_command|write_to_file|replace_file_content|multi_replace_file_content|call_mcp_tool|mcp_.*`; (b) for MCP rules, match both `mcp_<server>_<tool>` and `call_mcp_tool` with `ServerName`/`ToolName` read case-insensitively from `toolCall.args`; (c) treat `Workspace: branch` worktrees as separate cwd roots. Log the first real payloads on an install to settle the unconfirmed rows.
 
 ## Side-by-side (Claude Code / Kiro CLI v3 / Antigravity); Kiro details in kiro-cli-v3-config.md
 | Item | Claude Code | Kiro | Antigravity |

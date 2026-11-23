@@ -45,8 +45,8 @@ from images/binaries, operability (health checks, limits, rollback), simplicity 
 beyond the standards added without the user's yes; an unrequested container, feature or
 probe is a finding), repo conventions.
 Run the repo's tests and linters yourself, and `./manual_cicd_lint.sh` (gitlab-ci.md
-"Local CI lint"): it must pass before you push to an MR. Report a ranked list:
-severity, `file:line`, problem, concrete fix. Say "no findings" if there are none.
+"Local CI lint"): it must pass before you push to an MR. Report a ranked list,
+one line each: `path:line: severity: problem. fix.`, then `totals: N blocker N major N minor`, or "no findings".
 You review every teammate's work, and the orchestrator's own work on tasks no teammate
 owns. Send findings back to the owner (backend, frontend, infra or the orchestrator);
 don't silently rewrite their work beyond trivial fixes.

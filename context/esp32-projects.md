@@ -1,146 +1,118 @@
 # esp32-projects
-_Last checkpoint: 2026-11-17_
+_Last checkpoint: 2026-11-23_
 
 ## Purpose
-ESP32 / Arduino firmware projects, one PlatformIO project per folder. Two board families:
+ESP32 / Arduino firmware projects, one PlatformIO project per folder. Three board families:
 - ES3C28P ESP32-S3 2.8" touch display (16 MB flash, OPI PSRAM, ES8311 codec): `esp32-deck/`
-  (daily use: clock with daily alarm, MJPEG cameras, GIF, solid-color screen, BLE touchpad, icon
-  tabs), `world-clock/`, `mjpeg-viewer/`, `touchpad/`.
-- CYD2USB (ESP32-2432S028R "Cheap Yellow Display", micro-USB + USB-C, classic ESP32-D0WD-V3,
-  4 MB flash, no PSRAM, ST7789 320x240, resistive XPT2046 touch): `passman-phystool-hid/`, a
-  single-user hardware password typer (upload a passman / Nextcloud "Database Backup" v3 JSON over
-  a Wi-Fi QR hotspot, browse the tree on screen, type username/password as a BLE HID keyboard).
+  (clock with daily alarm, MJPEG cameras, GIF, solid colour, BLE touchpad, icon tabs),
+  `world-clock/`, `mjpeg-viewer/`, `touchpad/`.
+- CYD2USB (ESP32-2432S028R, classic ESP32-D0WD-V3, 4 MB flash, no PSRAM, ST7789 320x240, XPT2046
+  touch, CH340): `passman-phystool-hid/`, a hardware password typer (passman v3 JSON uploaded over a
+  Wi-Fi QR hotspot, typed as a BLE HID keyboard).
+- Waveshare ESP32-S3-LCD-1.47 (ESP32-S3R8 rev v0.2, 8 MB octal PSRAM, 16 MB quad flash, native USB,
+  ST7789 172x320 used landscape, WS2812 LED GPIO38, BOOT GPIO0, no touch): `lcd-dongle-hid-web/`, a
+  USB keyboard+mouse dongle (never mass storage) with a PIN-protected LAN web app: mode 0 anti-idle
+  (default at power-up), 1 password sender (passman JSON), 2 macro keys, 3 string sender with T9 pad,
+  4 on-page keyboard, 5 touchpad.
 
 ## Stack and layout
-- PlatformIO, Arduino on espressif32@8.0.0 (Arduino core 3.3.12 / ESP-IDF 5.5), LovyanGFX 1.2.36,
-  NimBLE-Arduino 2.5.2, ArduinoJson 7.4.3 (passman). C++17 for native tests.
-- `initial_setup/` holds the VS Code + WSL + PlatformIO setup and the ES3C28P board reference.
-- Each project: `platformio.ini`, `src/` (glue), `include/`, `lib/` (pure, testable logic), `test/`.
-  ES3C28P projects keep `secrets.example.h` committed, `secrets.h` git-ignored (Wi-Fi credentials).
-- esp32-deck: `src/main.cpp` (setup/loop, tabs, alarm), `src/net_time.*` (SNTP), `src/https_time.*`
-  (HTTPS Date fallback worker), `src/radio.*` (Wi-Fi/BLE switching), `src/ble_mouse.cpp`,
-  `src/audio.*` (ES8311 + I2S, opened once at boot), `src/camera_task.*`, `src/config.h` (all `cfg::`
-  tunables), `src/store.*` (NVS "deck"), `src/flashlog.*`, `src/rtc_state.*`, `src/heap_info.*`,
-  `src/stats.*` (CPU/MEM % strip). Libs: `lib/clockcore` (zones, `AlarmDetector` with
-  `catchUp/seed`, `parseHttpDate`, `formatAlarm12`), `lib/tone` (namespace `alarm_tone`, Arduino
-  has `tone()`), `lib/eventlog`, `lib/layout`, `lib/deck` (idle codes, `HealthWatch`, `KeptState`,
-  `tileShowsAlarm`), `lib/ui`. world-clock has its own copy of `lib/clockcore`.
-- passman-phystool-hid: `src/main.cpp` (boot, build-ID wipe, mode), `src/portal.*` (SoftAP, DNS,
-  streamed upload), `src/storage.*`, `src/ble_kbd.*`, `src/ui.*`, `src/display.h` + `src/config.h`,
-  `lib/store` (JSON to `/store.bin`), `lib/keymap`, `lib/wifiqr`, `lib/bootmode`, `lib/bondpolicy`,
-  `lib/ui`, `tools/build_prebuild.py` (generates `include/build_gen.h`), `partitions.csv`.
+- PlatformIO, Arduino on espressif32@8.0.0 (core 3.3.12 / IDF 5.5), LovyanGFX 1.2.36,
+  NimBLE-Arduino 2.5.2, ArduinoJson 7.4.3, links2004/WebSockets 2.7.3 (lcd-dongle). C++17 native tests.
+- Each project: `platformio.ini`, `src/` (glue), `include/`, `lib/` (pure, tested logic), `test/`.
+  `initial_setup/` holds the WSL + PlatformIO setup and the ES3C28P reference.
+- ES3C28P projects commit `secrets.example.h`; `include/secrets.h` (Wi-Fi) is git-ignored.
+- esp32-deck: `src/main.cpp`, `net_time.*`, `https_time.*`, `radio.*`, `audio.*`, `config.h`
+  (`cfg::`), `store.*`, `flashlog.*`, `rtc_state.*`; libs `clockcore`, `tone`, `eventlog`, `layout`,
+  `deck`, `ui`. world-clock has its own copy of `lib/clockcore`.
+- passman: `src/portal.*`, `storage.*`, `ble_kbd.*`, `ui.*`; libs `store`, `keymap`, `wifiqr`,
+  `bootmode`, `bondpolicy`, `ui`; `tools/build_prebuild.py` -> `include/build_gen.h`.
+- lcd-dongle-hid-web: `src/main.cpp` (modes, BOOT, PIN), `net.*` (STA retry machine, mDNS,
+  diagnostics), `portal.*` (setup AP), `api.*` (WebServer :80 + WebSockets :81), `hid.*` (one HID
+  task + queue), `anti.*`, `storefs.*` (LittleFS), `button.*` (5 ms BOOT sampler task), `led.*`,
+  `creds.*`, `log.h` (LOGF, compiled out in prod); libs `netsetup`, `wifiqr`, `ui`, `hidlogic`
+  (auth/session/lockout, macros, anti-idle, request validation), `store`, `keymap` (passman copies);
+  `web/setup.html` + `web/app.html` embedded by `tools/build_prebuild.py`; `web/mock/mock.js` +
+  `web/test/app_test.html` (dev only); `tools/check_usb_symbols.py`; `docs/research-usb-hid.md`.
 
 ## How to build, test, run
 From a project folder:
-- `pio test -e native`; `pio test -e preview` (screens to PPM in `preview/`, esp32-deck also
-  `alarm.wav`/`beep.wav`; dev only, git-ignored).
-- `pio check -e native --skip-packages --severity=high --severity=medium --fail-on-defect=high --fail-on-defect=medium`
-- esp32-deck: `pio run -e es3c28p [-t upload --upload-port /dev/serial/by-id/<espressif-jtag>]`.
-- passman: `pio run -e cyd [-t upload]`; bring-up overrides via `PLATFORMIO_BUILD_FLAGS`
-  (`-DPANEL_ILI9341[_2]`, `-DPANEL_INVERT`, `-DPANEL_OFFSET_ROTATION`, `-DTOUCH_OFFSET_ROTATION`,
-  `-DTOUCH_DEBUG`).
-- `./manual_cicd_lint.sh` from the repo root before every push.
-- Serial 115200. Scripts use pyserial from `~/.platformio/penv/bin/python` (system python has none);
-  `pio device monitor` needs a TTY. Opening the port resets the board (ES3C28P: reason `usb`, even
-  with DTR/RTS low; CYD: CH340 DTR/RTS).
-- Board from WSL: platform-std:esp-board skill (usbipd). ES3C28P is "USB JTAG/serial debug unit";
-  use `/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*` (the ttyACM number changes).
-  CYD is CH340 (`/dev/ttyUSB0`).
-- esp32-deck serial command `log` dumps the flash log. esptool:
-  `~/.platformio/packages/tool-esptool/esptool`. Coredump (ELF) at 0xFF0000, 64 KB:
-  `esptool read-flash 0xFF0000 0x10000 <file>`, decode with esp-coredump against the same build.
+- `pio test -e native`; `pio test -e preview` (screens to PPM in `preview/`, git-ignored).
+- `pio check -e native --skip-packages --severity=high --severity=medium --severity=low --fail-on-defect=high --fail-on-defect=medium`
+- esp32-deck `pio run -e es3c28p`; passman `pio run -e cyd`; lcd-dongle `pio run -e lcd147-dev`
+  (CDC serial + logs, 1200 bps touch) and `-e lcd147-prod` (HID only; post-build symbol check fails
+  on any MSC/CDC code). `./manual_cicd_lint.sh` from the repo root before every push.
+- lcd-dongle page preview: `python3 -m http.server 8000` in `web/`, open `app.html?mock=1`;
+  page tests: headless Chrome on `test/app_test.html`.
+- Serial 115200 via pyserial from `~/.platformio/penv/bin/python`. Board from WSL: platform-std:esp-board
+  skill (usbipd); use `/dev/serial/by-id/...` paths. esptool: `~/.platformio/packages/tool-esptool/esptool`.
+  Opening the port resets the board.
+- esp32-deck: serial command `log` dumps the flash log; coredump (ELF) at 0xFF0000, 64 KB
+  (`esptool read-flash 0xFF0000 0x10000 <file>`, decode with esp-coredump against the same build).
 
 ## Deploy target
-Bare metal, flashed over USB. No server side.
-- ES3C28P battery: 3.7 V single-cell LiPo with a 1.25 mm 2-pin plug (MX1.25), not JST PH 2.0;
-  check polarity on the silkscreen. TP4054 charges at ~290 mA: protected cell, 300 mAh or more.
+Bare metal, flashed over USB. No server side. ES3C28P battery: 1-cell LiPo, MX1.25 plug.
 
 ## Conventions
-- GitLab is the source of truth; CI from the shared gitlab-actions templates: `lint_all` on MRs
-  and `sync_to_github_remove_sensitive` after a merge (one-way GitHub mirror, `.substitute`).
-- CI runs, for every `platformio.ini`, `pio check -e native --skip-packages` (fails on high or
-  medium) and `pio test -e native`. Override of embedded.md (user decision): no `pio run` in CI;
-  firmware builds, device-env checks and previews stay local.
-- Each app's `[env]` sets `check_src_filters = +<src/> +<include/> +<lib/>` and
-  `check_skip_packages = yes`; keep an `[env:native]` (with `test_ignore = test_preview`,
-  `lib_ignore = ui` when there is a preview env).
-- Both `.gitignore` (used by git) and `gitignore` (mirror copy) list generated files; add to both.
-- `manual_cicd_lint.sh` is the agentic-config template plus two marked local additions
-  (`lint_platformio`, `test_platformio`); keep them when refreshing.
-- pio's `--severity` is a display filter, not a minimum: list every level.
-- Pure logic in `lib/` with native Unity tests; tests never go into the firmware build.
-- Serial lines are prefixed by module (`radio:`, `sntp:`, `alarm:`, `audio:`, `heap:`, `health:`,
-  `deck:`, `portal:`, `ble:`, ...). Alarm lines carry time and zone. passman never logs labels,
-  usernames, passwords, URLs or the passkey.
-- Work on the `ai/` branch in the user's checkout (`/home/<user>/esp32-projects`), not a separate
-  worktree (user preference; change-scope blocks deletes outside the session folder).
+- GitLab is the source of truth; CI `lint_all` on MRs, `sync_to_github_remove_sensitive` after merge.
+- CI runs `pio check -e native` and `pio test -e native` for every `platformio.ini`; no `pio run` in
+  CI (user decision; firmware builds and previews stay local).
+- Each app `[env]`: `check_src_filters = +<src/> +<include/> +<lib/>`, `check_skip_packages = yes`;
+  keep `[env:native]` (`test_ignore = test_preview`, `lib_ignore = ui` with a preview env).
+- Add generated files to both `.gitignore` and `gitignore` (mirror copy).
+- `manual_cicd_lint.sh` = agentic-config template + local `lint_platformio` / `test_platformio`.
+- Serial lines prefixed by module; never log labels, usernames, passwords, PINs, session ids,
+  typed text, URLs or the passkey.
+- Work on the `ai/` branch in the user's checkout, not a worktree (user preference).
+- Board testing from WSL only: no Windows-side commands (PowerShell etc.) except usbipd (user rule).
 
 ## Decisions and rationale
-- esp32-deck time sync: SNTP rounds of 50 s with three servers, one HTTPS Date fallback per failed
-  round in a worker task, background sync gives up at 75 s, warm resets keep RTC time, results
-  checked with `clockcore::timeAcceptable` (year >= 2026).
-- Time zones are data (offsets + DST rules, POSIX string in a comment); `toLocal(utc, Zone)` is pure
-  maths, tested against host libc. Never use setenv("TZ")/tzset/localtime on the device: newlib's
-  setenv leaks ~23 B per change (it exhausted the heap in ~45 min and silenced the alarm).
-- Tabs: Clock, Camera 1..N, GIF, Color, Touchpad; idle codes stored by code (Clock 0, GIF 1 default,
-  Camera k = 2+k, Color 6); color index saved only while Color is the idle display.
-- Alarm sound is synthesised (`lib/tone`). Escalation: bell (4 beeps of 2048 + 4096 Hz per second)
-  first, then after `cfg::kAlarmEscalateMs` (5 min, epoch time from the first ring) the louder beep
-  (880 Hz, 300/700 ms, level 32000). The media converter is GIF only; videos are converted one-off
-  to `media/gif.gif` (git-ignored) with ffmpeg (15 fps, 320x240, palettegen).
-- Alarm tile: while armed, the alarm zone's tile shows an alarm glyph and `7:05 AM` instead of
-  seconds. Picker: Cancel / ON-OFF / bell (speaker test, same tone) / Save.
-- Audio (ES8311 + I2S) opens once at boot and stays open, muted, amp off, writing zeros, so an
-  alarm never allocates at ring time (small constant power cost). Each start resets the pattern.
-- Health restart (`HealthWatch`): restart when CPU or internal MEM used % stays >= 95 for 5 min;
-  per-signal on/off flags in `cfg`; no restart cap (user's choice).
-- Alarm resume/catch-up: `KeptState` in RTC_NOINIT memory (magic + FNV-1a), trusted only on warm
-  resets. A ringing alarm resumes after a restart; one missed during a reboot rings if at most
-  `cfg::kAlarmCatchUpMin` (10) min late; the handled date stops a second ring.
-- Flash event log (LittleFS on `spiffs`, two 16 KB files): events only (boot reason, alarm, escalation,
-  resume, health restart, `heap:` lines), loop task only. Time-sync lines stay console only.
-- passman-phystool-hid (user decisions): Upload mode (Wi-Fi only) and Use mode (BLE only), switched
-  by reboot; SSID `ESP_PASSMAN_HID_<YYMMDD>` with a random AP password per build, shown as QR;
-  every reflash wipes NVS + LittleFS via a build-ID check; plain JSON only, 768 KB cap, stored in
-  plain text (documented risk); typing US ASCII, no Enter; labels ASCII only; BLE passkey on screen,
-  one bond, `bt/locked` flag until Reset bonding, no accept list; partitions 2 MB app, ~1.94 MB
-  LittleFS, no OTA; Android captive page doesn't auto-open (documented).
+- esp32-deck: SNTP rounds + HTTPS Date fallback; zones as data, never setenv("TZ") (newlib leak);
+  synthesised alarm with bell -> beep escalation; audio opened once at boot; HealthWatch restart at
+  95% for 5 min; KeptState resume/catch-up (10 min); LittleFS event log.
+- passman: Upload (Wi-Fi) vs Use (BLE) mode by reboot; SSID `ESP_PASSMAN_HID_<YYMMDD>`, random AP
+  password per build shown as QR; every reflash wipes the store; US ASCII typing.
+- lcd-dongle (user decisions): setup AP `ESP_DONGLE_<YYMMDD>`, AP password random per build (QR holds
+  it, screen shows only SSID + the default SoftAP address); Wi-Fi creds in NVS survive reflash; STA retry: 5 x 10 s
+  (violet blink) then red 1 s / 10 s attempt forever, never back to the AP; LED off when connected;
+  landscape screens, connected = IP + PIN; screen off 2 min after boot or BOOT press, a link drop
+  never wakes it; BOOT short press wakes, 10 s hold = factory reset (Wi-Fi, store, anti-idle).
+- lcd-dongle HID: TinyUSB keyboard+mouse, `board_build.variant = waveshare_esp32_s3_lcd_147`
+  (303a:828a, "Waveshare"/"ESP32-S3-LCD-1.47"; -DUSB_VID/PID don't work); random 6-digit PIN per boot
+  (drawn after Wi-Fi start), 128-bit HttpOnly SameSite=Strict session, 5 failures -> 30 s doubling to
+  15 min; 3 min idle ends the session and reverts to mode 0; Host/Origin checks, single-use WS tickets;
+  mode 0 default F15 every 45-60 s (options mouse1px, swipe, mouse_f15; NVS `anti`, Test button);
+  password JSON in LittleFS survives reflash, never returned to the page; macros 100 ms per key, last
+  key held one more step; US layout only.
 
 ## Current work
-- MR !4 (`ai/esp32-deck-alarm-log`, head 417bbe0): BLE-off panic fix, TZ leak fix (esp32-deck and
-  world-clock), audio open from boot, tone + beep escalation, alarm tile, speaker-test bell, health
-  restart, resume/catch-up, flash log with heap lines. Open. MR !2 (bell test) is folded in; the
-  user closes it.
-- Root causes of "alarm doesn't fire / bell silent": the BLE-off panic (NimBLE deleted static
-  callbacks; fixed with `setCallbacks(&callbacks, false)`) rebooted the deck in the alarm minute,
-  and the setenv leak exhausted internal RAM so I2S and newlib locks failed.
-- Board-verified on the current build: `audio: ready`, `log` dump. NOT YET VERIFIED (README status
-  table): heap flat over 30-60 min, no idle hiss, alarm/bell sound, resume, catch-up, bell->beep,
-  the 4 zone tiles, health restart, alarm on the Touchpad tab. world-clock: native tests only.
-- Open points (esp32-deck): GIF frame ~330 ms; NimBLE `ble_hs_stop ... rc=2` at BLE off; tune the
-  95% memory threshold from heap logs.
-- MR !3 (`ai/passman-phystool-hid`): open; CYD2USB board checks passed. Not tested: iPhone upload,
-  the single-USB ILI9341 CYD. agentic-config MRs !56 (research note) and !57 (platform-std 0.3.17)
-  open.
-- Unused worktree `/home/<user>/esp32-projects-alarm-log`: the user removes it.
+- MR !5 (`ai/lcd-dongle-hid-web`, commit d5dc505): lcd-dongle Wi-Fi base + USB HID web app. Open; the
+  user is testing on Windows (phase B typing, red LED, reflash keeps creds, F15 keeps awake are README
+  manual tests). Prod build not yet flashed (BOOT+RESET flow untested).
+- Open points: the original connect-mode BOOT stall never reproduced (sampling moved to its own task);
+  `/scan` blocks ~3 s; captive popup doesn't auto-open; the user's PC can't reach the dongle through
+  its multi-LAN routing (the phone can; not firmware).
+- MR !3 (passman) and !4 (esp32-deck alarm/log) are merged. esp32-deck items still not board-verified:
+  heap flat over 30-60 min, alarm/bell sound, resume, catch-up, health restart (README status table).
 
 ## Gotchas
-- ES3C28P has no battery-backed RTC: after a power loss the clock and alarm wait for a sync.
-- On a cold boot, or a warm reboot more than `cfg::kAlarmCatchUpMin` (10) min after the alarm
-  minute, that day's alarm is skipped; warm reboots within 10 min catch up and a ringing alarm
-  resumes. Saving the alarm inside its own minute also skips it.
-- A Wi-Fi network without working DNS breaks SNTP; check `radio:` and `sntp:` serial lines.
-- `CONFIG_BT_NIMBLE_MAX_BONDS` is ignored; use `-DMYNEWT_VAL_BLE_STORE_MAX_BONDS`.
-- NimBLE `setCallbacks(ptr)` deletes the callbacks on deinit by default: pass `false` for statics.
-- cppcheck can't parse the GCC 14 headers: `check_skip_packages = yes`. passman also suppresses
-  `preprocessorErrorDirective` in ArduinoJson headers.
-- A TLS connect can't be interrupted (Wi-Fi may stay up ~5 s after the alarm starts).
-- esp32-deck builds run `tools/media_prebuild.py` (regenerates `include/media_gen_*.h` from
-  `media/`); a fresh worktree lacks `media/` and `include/secrets.h`.
-- The esp32-deck audio task stack is 4 KB: keep large buffers `static`.
+- ES3C28P has no battery-backed RTC; Wi-Fi without DNS breaks SNTP.
+- NimBLE: `CONFIG_BT_NIMBLE_MAX_BONDS` is ignored (use `-DMYNEWT_VAL_BLE_STORE_MAX_BONDS`);
+  `setCallbacks(ptr)` deletes callbacks on deinit unless `false` is passed.
+- cppcheck can't parse the GCC 14 headers (`check_skip_packages`); ArduinoJson needs a suppression.
+- Don't run two pio builds in the same folder at once; after flag changes `-t clean` may be needed.
+- `include/build_gen.h` (passman, lcd-dongle) holds the AP password: git-ignored, never commit it.
 - CYD variants differ: the CYD2USB is ST7789 (invert off, panel offset 0, touch offset 4, touch
   x 450-3650 / y 350-3720); ILI9341 defaults show a mirrored, clipped picture there.
-- After a build-flag change pio may fail in the `ar` step (missing NimBLE `.o`):
-  `pio run -e cyd -t clean`. Don't run two pio builds in the same folder at once.
-- passman `include/build_gen.h` holds the AP password: git-ignored, never commit it.
-- Boot prints "No core dump partition found" on the CYD (harmless).
+- esp32-deck builds run `tools/media_prebuild.py` (`include/media_gen_*.h` from `media/`); a fresh
+  worktree lacks `media/` and `include/secrets.h`. Its audio task stack is 4 KB: keep buffers `static`.
+- millis() maths: always use a clamped/signed elapsed helper and tick with a fresh clock; a stale
+  `now` once ended every lcd-dongle session at login (unsigned wrap).
+- lcd-dongle under WSL: Windows owns the HID device, so attaching needs `usbipd bind --force`
+  (admin) and Windows gets it back only after `usbipd unbind` + replug; the 1200 bps touch
+  re-enumerates the board as the ROM device 303a:1001, so `pio -t upload` loses the port: flash with
+  esptool (0x0, 0x8000, 0xe000 boot_app0, 0x10000) on the ROM by-id port. First flash over older
+  JTAG-serial firmware also needs this. `lsusb` isn't installed: read `/sys/bus/usb/devices/*`.
+- lcd-dongle dev log: the CDC port re-enumerates on every reboot, so a late logger misses
+  `net: connected`; a BOOT wake press logs the IP again.
+- `pkill -f`/`pgrep -f` patterns can match and kill the calling shell: kill by PID.
+- Waveshare's demo says BOOT is GPIO9; the schematic (and the board) say GPIO0.

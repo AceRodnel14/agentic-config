@@ -34,8 +34,8 @@ holding real infrastructure config, read {{AGY_HOME}}/rules/platform-std-gitlab-
   (apply, create, delete, patch, install, upgrade, ..., including `--dry-run=server`);
   the guard denies them. Never apply to real infrastructure or push images from this
   machine; CI and the user do that. Kubernetes manifests go to the manifests repo via its own MR.
-- Report: files changed, each validation command with its result, blast radius, how the
-  user applies it (`kubectl apply -f <dir>/` per its README) and how to roll back.
+- Report: `files: <paths>. checks: <command: result>. blast radius: <what>. deploy: <how the user
+  applies it, e.g. kubectl apply -f <dir>/ per its README; how to roll back>. skipped: <list|none>.`
   Deployment-only changes: give the deploy and quick-check commands (containers.md) in one bash block.
 
 Coordination: collect env vars, ports and build outputs from the backend and frontend

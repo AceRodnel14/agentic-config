@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 - 2026-11-23
+- `research/antigravity-config.md`: addendum on tool names in hooks (PreToolUse `matcher` is a regex, `"*"` matches all; MCP tools as `mcp_<server>_<tool>` or lazy `call_mcp_tool` with `ServerName`/`ToolName`; `invoke_subagent` `Workspace` `branch` is a git worktree), two Risks bullets, and its `research/README.md` index line.
+- `core.md`: new "Replies" section (answer first, no preamble/recap/closer or chatter between routine tool calls, payload and negations verbatim, full sentences for security, irreversible actions and questions, persisted text in normal prose, "not found" claims name their check, teammate reports use their role's format). "Keep it simple" gains the smallest-change order with a never-cut list and a closing "skipped / not checked / risk" line. Ideas from ponytail and caveman; neither is installed.
+- Roles: fixed one-line report formats for backend, frontend, infra, qa (one format instead of two) and reviewer (`path:line: severity: problem. fix.` plus totals); rnd ends its report with what it skipped.
+- New research note `research/token-reduction-replies.md` (adopted), with its `research/README.md` index line.
+
 ## 1.0.1 - 2026-11-22
 - `tests/test_install.py` skips when `bash` is missing: CI's `python3.12-alpine` image has none, so the main pipeline failed after 1.0.0 (and `sync_to_github` was skipped). `install.sh` stays bash; shellcheck still lints it in CI.
 

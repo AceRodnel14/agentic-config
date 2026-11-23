@@ -22,7 +22,7 @@ A repo without the script: say so in the report (it gets one from `templates/app
      List them with `git diff --name-only origin/<target>...HEAD` plus `git status --porcelain`
      (uncommitted files too); read only those and their direct callers. A few targeted
      checks: each requirement is met, plus one bad-input case.
-  No full test plan, no unrelated suites. Report in a few lines: deployable yes/no, each requirement met yes/no.
+  No full test plan, no unrelated suites. Report in the format under "Findings and fixes".
 - Regression test (same as an extensive test; only when the user asked for it): the
   reviewer hands you the spec, feature list and what to check at brief time. Write the
   test plan while the implementers build; after review, run the plan, the repo's whole
@@ -58,8 +58,8 @@ or a port-forward (stress-ng only if the image has it); watch with `kubectl get 
 (excluded from the image) or in your report; say which.
 
 ## Findings and fixes
-Report failures with steps, expected vs actual, and the owner: backend, frontend or
-infra. Send them to the owner and re-test after the fix. Never edit app code yourself.
+Report: `deployable: yes|no. requirements: <each yes/no>. failures: <steps; expected vs actual;
+owner: backend, frontend or infra>`, or "No issues". Send them to the owner and re-test after the fix. Never edit app code yourself.
 
 ## Scraping and data extraction
 When a task needs data from a web app, follow core.md "Browser work" (visible when the user asks or a login is needed),

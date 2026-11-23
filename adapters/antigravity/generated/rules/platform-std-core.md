@@ -51,6 +51,18 @@ These apply to every AI-assisted change (anything an AI agent helps with), in ev
 - The question names the addition, why it's wanted and the simpler alternative, so the user can pick. Unsure if it's required? Ask.
 - Teammates don't add these themselves: they propose them to the orchestrator, which asks the user (the tool's question prompt).
 - When a container or component really is needed, say so and why; never drop a required item to look minimal. No "might need later" features.
+- Smallest change first: reuse what the repo has, then the standard library or platform, then an installed
+  dependency; fix a bug's root cause once in the shared code after grepping its callers. Never cut: input
+  validation at trust boundaries, error handling that prevents data loss, security, accessibility, anything asked.
+- End each report or reply on a change with one line: what you skipped or did not check, and any risk.
+
+## Replies
+- Answer first, then the reason, then the next step. No preamble, recap or closer; no text between routine tool calls.
+- Code, commands, paths, errors and numbers verbatim; never drop not/never/no/only. Short full sentences.
+- Plain full sentences for security warnings, irreversible actions and questions to the user.
+- Anything persisted (commits, MR descriptions, docs, context files, research notes) is normal prose.
+- A "none / not found" claim names the one check behind it.
+- Teammate reports enter the orchestrator's context verbatim: use the role's report format, no prose intro, nothing the diff already shows.
 
 ## Task scope
 - The user's words set the scope (repo, folder(s), app); only the user widens it. The orchestrator
