@@ -1,5 +1,5 @@
 # RedNote (rednote.com) support in a Chrome MV3 media downloader
-_Updated: 2026-11-07 (reviewer decisions added) · Status: adopted · Repos: chrome-extensions (media-downloader)_
+_Updated: 2026-11-07 (reviewer decisions added); revised 2026-11-24 for media-downloader 0.3.3 · Status: adopted · Repos: chrome-extensions (media-downloader)_
 
 ## Decisions (reviewer adopted, 2026-11-07; these override the text below where they differ)
 - User scope: per-post buttons (profile grid tile and opened note) plus a profile-picture button; no bulk/"download all"; live photos save both the still and the clip; rednote.com only.
@@ -8,6 +8,17 @@ _Updated: 2026-11-07 (reviewer decisions added) · Status: adopted · Repos: chr
 - (c) Parsing the inline state: after `new Set([...])` -> `[...]`, replace undefined with the tighter `/([:\[,])undefined(?=[,}\]])/g` -> `"$1null"` instead of `:undefined`.
 - Observed limit: a captcha redirect (`/website-login/captcha`) appeared after about 100 same-origin note fetches in a few minutes; keep one fetch per click, no prefetching.
 
+## Revision 2026-11-24 (media-downloader 0.3.3; verified live, logged in; overrides the 2026-11-07 text where they differ)
+- BROKEN: the per-click same-origin `fetch('/explore/<noteId>?xsec_token=…')` now redirects to `/discovery/item/<noteId>`, so "one /explore fetch per click, isolated world is enough, no MAIN-world helper" no longer works.
+- New approach: the tile button clicks the tile's `a.cover`; RedNote opens the note overlay at `/discovery/item/<noteId>?xsec_token=…&xsec_source=pc_user`. A MAIN-world script reads `window.__INITIAL_STATE__.note.noteDetailMap[<noteId>].note` (Vue refs: `_rawValue` / `_value`) and hands it to the content script through a CustomEvent bridge. Polling every 250 ms, timeout 10 s. No requests, no API, no signer (so the captcha/rate-limit exposure of fetching HTML per click is gone, but the findings below stay valid).
+- Completeness: RedNote first stores a partial note (1 photo, `time` null); the full note arrives about 400 ms later. A finite `time` is the completeness signal: keep polling until it is set.
+- Photos: `note.imageList[i].fileId` gives the original at `https://ci.xiaohongshu.com/<fileId>`. fileId shapes seen: `oss-sg/notes/<id>`, `oss-sg/notes_pre_post/<id>`, `notes_pre_post/<id>`, bare `<id>`. Keep the full path (another folder gives 404). The server answers Range requests with 206 and Content-Type `application/octet-stream` (sometimes `image/jpeg`), so take the type from magic bytes, not the header. Originals seen: 2316x3088 JPEG, about 1.4-2.1 MB.
+- The page's own photo URLs (`urlDefault` / WB_DFT) are 1080x1440 WebP, signed, on `sns-web-i10.rednotecdn.com` (serves https): still only the fallback.
+- Video: `video.media.stream.EF4[0].masterUrl` (h264 mp4 on `sns-v*.rednotecdn.com`) plus `backupUrls`; EF5-EF7 were empty. `imageList[0]` of a video note is the cover.
+- Rejected: DOM-only route (visible slider imgs, date text such as "Yesterday, 20:51"): smaller files and no exact time.
+- Transient `NETWORK_FAILED` seen on 1 of 2 parallel 2 MB downloads from `ci.xiaohongshu.com` (fine on the next click). No retry added (user decision).
+- Live photos: still not seen on a real note.
+
 ## Question
 How can a plain-JS MV3 extension add rednote.com (international Xiaohongshu web app): per-post download button on the
 profile grid tile and the opened note, filename username = the profile's "rednote ID" (redId), publish time for
@@ -15,12 +26,12 @@ createdDate/takenAt, profile-picture button, live photos (still + clip), and do 
 without reimplementing RedNote's request signing?
 
 ## Recommendation
-- Content script `sites/rednote.js` only (isolated world is enough; no MAIN-world helper needed). Data the page already has:
+- [Superseded 2026-11-24: now a MAIN-world reader of the opened note's state, see Revision above.] Content script `sites/rednote.js` only (isolated world is enough; no MAIN-world helper needed). Data the page already has:
   - Profile identity: `window.__INITIAL_STATE__.user.userPageData.basicInfo.{redId,nickname,images,imageb}` (Vue refs: unwrap `._value` if `__v_isRef`). The isolated world cannot see page JS globals, so read the same data from the SSR script
     (`<script>window.__INITIAL_STATE__=...</script>` in `document.documentElement.innerHTML`/fetched HTML) or add a tiny MAIN-world reader. NOTE: `user.userInfo.redId` is the VIEWER's own id: never use it.
     DOM fallback: `.user-redId` text "rednote ID: xxx" (strip the prefix).
   - Grid tile: `section.note-item`; `a.cover[href]` = `/user/profile/<uid>/<noteId>?xsec_token=...&xsec_source=pc_user` (note id + token in the href, no state needed). Tile card in state (`user.notes[0][i]`: `id`, `xsecToken`, `noteCard.{type,time,displayTitle}`) has only a cover, no file ids.
-- One lookup per click, no signing: `fetch('/explore/<noteId>?xsec_token=<tok>&xsec_source=pc_user', {credentials:'include'})` from the content script (same origin). The server-rendered HTML contains `window.__INITIAL_STATE__` with
+- [Superseded 2026-11-24: the /explore fetch now redirects to /discovery/item/<noteId>; use the click + MAIN-world state read.] One lookup per click, no signing: `fetch('/explore/<noteId>?xsec_token=<tok>&xsec_source=pc_user', {credentials:'include'})` from the content script (same origin). The server-rendered HTML contains `window.__INITIAL_STATE__` with
   `note.noteDetailMap[<noteId>].note` (full detail, ~360 KB). Parse: regex `window\.__INITIAL_STATE__\s*=\s*(\{[\s\S]*?\})\s*</script>`, then `.replace(/new Set\(\[([^\]]*)\]\)/g,"[$1]").replace(/:undefined/g,":null")` before `JSON.parse` (the state is JS, not JSON). Verified for image and video notes.
   - Opened note (modal, URL `/discovery/item/<id>?xsec_token=..&xsec_source=pc_user`): `state.note.noteDetailMap[state.note.currentNoteId].note` is already populated by the page's own signed `POST /api/sns/web/v1/feed`; the same fetch-the-HTML route works too, so use one code path (note id + xsec_token from the URL / tile href).
 - Files (all unsigned, no Referer needed, plain https works, tested with curl without Referer):
@@ -35,7 +46,7 @@ without reimplementing RedNote's request signing?
 
 ## Alternatives considered
 - Call the signed API (`POST webapi.rednote.com/api/sns/web/v1/feed`) with the page's `window._webmsxyw(path, body)` signer: works (spiked, HTTP 200, only `x-s`/`x-t` needed) but couples to RedNote's signer and needs a MAIN-world bridge; rejected by the reviewer's rules.
-- Click the tile cover programmatically and read `noteDetailMap` after the page's own signed fetch: works, but opens the modal and is racy. Fetching the SSR HTML is simpler.
+- Click the tile cover programmatically and read `noteDetailMap` after the page's own signed fetch: opens the modal and needs polling (partial note first), but since 2026-11-24 it is the chosen approach (the SSR HTML fetch redirects now).
 - Use state WB_DFT urls: signed/expiring path and downscaled WebP.
 - "Download all" from the profile: declined by the user.
 

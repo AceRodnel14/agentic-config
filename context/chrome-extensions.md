@@ -1,5 +1,5 @@
 # chrome-extensions
-_Last checkpoint: 2026-11-22_
+_Last checkpoint: 2026-11-24_
 
 ## Purpose
 Personal Chrome Manifest V3 extensions, loaded unpacked in Chromium browsers (Chrome, Brave, Edge, Chromium) on
@@ -29,6 +29,8 @@ Windows and Linux. No store publishing.
 - Lint/CI: `.gitlab-ci.yml` includes gitlab-actions `lint_all` (gitleaks with `.gitleaks.toml`, ruff with
   `ruff.toml`, shellcheck) plus the GitHub sync template. Locally: `node --check <file>.js`,
   `python3 -m json.tool manifest.json`, `uvx ruff check .`, `shellcheck -S warning media-downloader/native/install.sh`.
+  Before every push: `./manual_cicd_lint.sh` (added in !9, copy of agentic-config `templates/app/`; runs the lint jobs in
+  containers; lint_node skips, there is no package.json, so JS is covered by `node --check` + unit tests).
 - Live test in WSL (Linux Chrome, visible via WSLg), dedicated profile already logged in to the sites:
   `google-chrome --user-data-dir=$HOME/.mediadownloader-chrome-profile --remote-debugging-port=9222 --remote-debugging-address=127.0.0.1 --enable-unsafe-extension-debugging --no-first-run --no-default-browser-check`
   - Use `127.0.0.1:9222`, not `localhost`. Check `ps` first; another session may own it.
@@ -48,8 +50,7 @@ Windows and Linux. No store publishing.
   Parser unit tests (Node 20+): `node --test media-downloader/tools/tests/*.test.js` (the bare directory form fails on
   Node 24; tests set `process.env.TZ` per case, so they pass in any zone).
   Smoke runner unit tests: `PYTHONDONTWRITEBYTECODE=1 uv run --with pytest --with playwright==<pin> pytest -p no:cacheprovider media-downloader/tools/smoke`.
-  exiftool helper tests (pytest 9 is installed system-wide via apt `python3-pytest` since 2026-11-21, so `python3 -m pytest`
-  works too): `PYTHONDONTWRITEBYTECODE=1 EXIFTOOL_DIR=<exiftool dir> EXIFTOOL_TEST_MP4=<small .mp4> python3 -m pytest -p no:cacheprovider media-downloader/tools/tests/test_exiftool_helper.py`.
+  exiftool helper tests: `PYTHONDONTWRITEBYTECODE=1 EXIFTOOL_DIR=<exiftool dir> EXIFTOOL_TEST_MP4=<small .mp4> python3 -m pytest -p no:cacheprovider media-downloader/tools/tests/test_exiftool_helper.py`.
 - Links for interactive checks: the user fills `test-links.csv` in the main checkout's root (id, site, what, url,
   notes; git-ignored locally via `.git/info/exclude`, never committed). Read it before asking for specific pages.
 - Exiftool helper for the test profile: `native/install.sh --profile-dir ~/.mediadownloader-chrome-profile`
@@ -64,7 +65,7 @@ None: unpacked extensions on the user's browsers. Windows users may load a copy 
   sync. MRs from an `ai/` branch in a separate worktree, so the user's checkout stays untouched.
 - Folder names are kebab-case (renamed 2026-10); manifest names unchanged (`mediadownloader`, `download-organizer`,
   `Passman`).
-- Bump `media-downloader/manifest.json` on behaviour changes (minor for new features, patch for fixes; now 0.3.2 on !7).
+- Bump `media-downloader/manifest.json` on behaviour changes (minor for new features, patch for fixes; now 0.3.3 on !9).
   No CHANGELOG: release notes are bullets under media-downloader README "After any update".
 - `ruff.toml` targets py37 (exiftool helper); `[per-file-target-version]` sets py311 for `media-downloader/tools/smoke/*.py`.
 - Docs sweep: adding a site or browser updates the root README (table + section), media-downloader README,
@@ -100,9 +101,11 @@ None: unpacked extensions on the user's browsers. Windows users may load a copy 
 - Filename `createdDate` = `MDSettings.formatDate` (`shared/settings.js`): local time + offset, `2026-11-08T134711+0800`,
   seconds truncated (0.3.1, user's choice; before: UTC `….000Z`), same as the helper's `local_stamp()`. Old files keep
   `Z` names, so name order isn't strictly chronological across versions or DST/zone changes.
-- RedNote (`sites/rednote.js`): `username` = the rednote ID (never the 24-hex id or nickname); one `/explore/<id>`
-  fetch per click, no prefetch/retry; originals via a ranged GET on `ci.xiaohongshu.com`, 1080 px fallback.
-  See research/rednote-media-downloader.md.
+- RedNote (0.3.3, `sites/rednote.js` + MAIN-world `sites/rednote-page.js`): `username` = the rednote ID (never the
+  24-hex id or nickname). No note fetch, no API (user's call; `/explore/<id>` redirects since 2026-11): the tile button
+  clicks `a.cover` (overlay stays open) and reads `noteDetailMap[<id>]` via a CustomEvent bridge until `time` is set
+  (10 s timeout), validated as untrusted. Originals on `ci.xiaohongshu.com/<fileId>`, type from magic bytes, 1080 px
+  WebP fallback; one busy lock, no retry (transient NETWORK_FAILED accepted). Details: media-downloader/context.md.
 - Naver: every `*.naver.com` site uses the website token `naver` (`websiteName`), each Naver site gets its own
   SITES id, `sites/<id>.js` and host folder. Shared Naver helpers move to a file only when a second Naver site exists.
 - Naver Blog (`sites/naver-blog.js`, also m.blog): one button per photo, one file per click, `postfiles.pstatic.net`
@@ -120,15 +123,15 @@ None: unpacked extensions on the user's browsers. Windows users may load a copy 
   Details: media-downloader/context.md "Two web apps".
 
 ## Current work
-- 0.3.1 merged (!6). Compatibility check 2026-11-21 on 0.3.1: YouTube, Reddit, RedGifs, Reddit YYMMDD title date,
-  Instagram tile + diagnose, X media tiles PASS; X post buttons FAILed (new X web app).
-- MR !7 (`ai/0.3.2-x-new-ui`, worktree `chrome-extensions-wt-0.3.2`, 0.3.2), awaiting the user's merge: X post buttons
-  in both X web apps, queryId updated to the one X reported (user's OK), diagnose-x per UI. Reviewed; QA PASS in the
-  new UI. Untested: old UI after the queryId change (feature list not compared), repost, quote-only post, GIF, new-UI
-  `unlike` value (assumed). User declined a regression test. Next: more Naver sites in a new MR.
+- 0.3.2 merged (!7, X post buttons in both X web apps). Untested there: old UI after the queryId change, repost,
+  quote-only post, GIF, new-UI `unlike` value (assumed).
+- MR !9 (`ai/0.3.3-rednote-profile-notes`, worktree `chrome-extensions-rednote`, 0.3.3), awaiting the user's merge:
+  RedNote profile downloads read the opened note (see Decisions); adds `manual_cicd_lint.sh`. Reviewed; QA FAIL
+  (fileId `oss-sg/notes/…` rejected) fixed and re-tested live: 2316×3088 JPEG originals, video mp4, profile picture.
+  User declined a regression test. Research note revision: agentic-config !71. Next: more Naver sites in a new MR.
 - Follow-ups (open):
-  - RedNote post tiles: "RedNote asks for a security check" (captcha); post downloads and exiftool on RedNote files
-    untested. Profile picture works.
+  - RedNote: live photos untested (none found); captcha path not seen live. The test profile's extension was loaded
+    from the !9 worktree; load it from the main checkout again after the merge.
   - Naver Entertain viewer: footer press name = `hname` verified for one outlet only; the "slide is still loading"
     refusal is unit-tested only (throttled live test waited correctly); the `/photo/viewer?albumId=` page is
     unsupported (ask the user how they reach the viewer).
@@ -136,11 +139,10 @@ None: unpacked extensions on the user's browsers. Windows users may load a copy 
   - Smoke `x-nasa-post` (index 0 is a large video, over the 60 s timeout) and `x-nasa-tile` (X re-renders the grid
     between pointerdown and mousedown) fail on 0.3.1 and 0.3.2 alike: runner timing, fix in `cases.toml`/`smoke.py`.
     Until then a full smoke run exits 1.
-  - Not yet tried for lack of links: Instagram story/highlight/carousel-with-video/YYMMDD caption, RedNote posts,
+  - Not yet tried for lack of links: Instagram story/highlight/carousel-with-video/YYMMDD caption,
     Naver Blog and Naver Entertain pages, Reddit gif-video/crosspost/gallery clicks (see `test-links.csv`).
   - `~/Image-ExifTool-13.59/exiftool` is not executable; tests ran it via `perl`.
   - Low: `tools/diagnose-reddit.js` lookup helper could validate the id and catch non-JSON.
-  - User's agentic-config main checkout has untracked draft research notes; delete them after !42/!43 merge.
 - Accepted: the smoke runner attaches to the only candidate tab when no tab was opened at the prompt; logged-out
   testing is not needed (user's call).
 
@@ -158,8 +160,8 @@ None: unpacked extensions on the user's browsers. Windows users may load a copy 
   progress toast is "Downloading…" with no count.
 - The smoke runner reloads the extension at start: tabs opened before it fail with "Extension context invalidated";
   open or reload pages at its prompt. `cases.toml` allows one diagnose case per site.
-- RedNote: opening a post from the grid uses RedNote's in-app loader and never shows the captcha; the captcha only
-  appears on the post's own `/explore/<id>` page. Heavy research browsing triggers it.
+- RedNote: opening many notes fast (~100 in minutes) triggers the captcha: keep live tests to a handful of notes. A reload
+  directly on `/discovery/item/<id>` shows no buttons (no profile context): test from the profile.
 - Restarting the test Chrome from a tool shell: launch it with `setsid nohup … &`, or it exits with the shell.
 - The test profile's exiftool helper is registered to the main checkout: if that checkout is behind origin/main, test
   downloads get the old helper's dates (e.g. UTC wall-clock before 0.3.0). Pull main, or to test a worktree's helper
