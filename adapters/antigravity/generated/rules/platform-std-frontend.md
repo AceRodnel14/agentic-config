@@ -1,5 +1,6 @@
 ---
-trigger: manual
+trigger: model_decision
+description: "React, TypeScript, and Vite UIs or plain HTML, CSS, and JS UIs for ESP devices"
 ---
 
 # Frontend standards

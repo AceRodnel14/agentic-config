@@ -1,5 +1,6 @@
 ---
-trigger: manual
+trigger: glob
+globs: "**/*.tf, **/*.tfvars, **/.terraform.lock.hcl"
 ---
 
 # OpenTofu / Terraform standards

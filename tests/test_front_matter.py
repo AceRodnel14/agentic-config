@@ -32,7 +32,7 @@ EXPECTED_KEYS = {
         "steering": {"inclusion"},
     },
     "antigravity": {
-        "agents": {"name", "description", "model", "mainAgent", "subagent"},
+        "agents": {"name", "description", "model", "mainAgent", "subagent", "commandExecutionPolicy", "tools"},
         "rules": {"trigger"},
     },
 }

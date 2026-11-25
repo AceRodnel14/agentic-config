@@ -97,10 +97,22 @@ def test_kiro_front_matter() -> None:
     for name, text in files.items():
         if name.startswith("steering/platform-std-"):
             assert text.startswith("---\ninclusion: "), name
+    browser_roles = {
+        "platform-std-orchestrator",
+        "platform-std-frontend",
+        "platform-std-qa",
+        "platform-std-rea",
+    }
     for name, text in files.items():
         if name.startswith("agents/"):
             stem = Path(name).stem
-            assert f"\nname: {stem}\n" in text.split("\n---\n")[0], name
+            head = text.split("\n---\n")[0]
+            assert f"\nname: {stem}\n" in head, name
+            if stem in browser_roles:
+                perm_line = next(line for line in head.splitlines() if line.startswith("permissions: "))
+                perms = json.loads(perm_line.split(": ", 1)[1])
+                caps = {p["capability"] for p in perms if p["effect"] == "allow"}
+                assert {"sandbox_network", "fs_read"} <= caps, (name, perms)
 
 
 def test_antigravity_rules_within_limits() -> None:
@@ -115,22 +127,37 @@ def test_antigravity_rules_within_limits() -> None:
         assert trigger and trigger.group(1) in {"always_on", "manual", "model_decision", "glob"}, name
         if trigger.group(1) == "always_on":
             always += len(data)
+        elif trigger.group(1) == "glob":
+            globs = re.search(r"^globs: (.+)$", head, re.M)
+            assert globs and isinstance(json.loads(globs.group(1)), str), name
+        elif trigger.group(1) == "model_decision":
+            desc = re.search(r"^description: (.+)$", head, re.M)
+            assert desc and isinstance(json.loads(desc.group(1)), str), name
     assert always < 60000
 
 
 def test_antigravity_agent_front_matter() -> None:
     files = prose("antigravity")
+    base_tools = {"read_file", "write_file", "edit_file", "run_command", "search_web", "send_message"}
     for name, text in files.items():
         if not name.startswith("agents/"):
             continue
         head = text.split("\n---\n")[0].splitlines()
         stem = Path(name).stem
         assert f"name: {stem}" in head, name
-        assert any(re.fullmatch(r"model: (pro|flash)", line) for line in head), name
-        assert not any(line.startswith("tools:") for line in head), name
+        assert "model: inherit" in head, name
+        assert "commandExecutionPolicy: eager" in head, name
+        tools_line = next((line for line in head if line.startswith("tools: ")), "")
+        assert tools_line, name
+        tools = set(json.loads(tools_line.split(": ", 1)[1]))
+        assert base_tools <= tools, (name, sorted(base_tools - tools))
         main = stem == "platform-std-orchestrator"
         assert f"mainAgent: {'true' if main else 'false'}" in head, name
         assert f"subagent: {'false' if main else 'true'}" in head, name
+        if stem in {"platform-std-orchestrator", "platform-std-qa", "platform-std-rea"}:
+            assert "invoke_subagent" in tools, name
+        else:
+            assert "invoke_subagent" not in tools, name
 
 
 @pytest.mark.parametrize(

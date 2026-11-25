@@ -25,6 +25,10 @@ These apply to every AI-assisted change (anything an AI agent helps with), in ev
   (`<h3>`, `<ul><li>`, `<code>`), e.g. `-o merge_request.description="<h3>Summary</h3><ul><li>...</li></ul>"`.
   Every later push to the branch re-sends the updated title and description.
 - Never commit secrets, tokens, private hostnames or real account IDs.
+- Deletions are allowed only inside the active project directory or temporary folders
+  (`/tmp`, `$TMPDIR`, session scratchpad) — never the project root itself, a temp dir root,
+  or a glob at a temp dir root (no `rm -rf /tmp/*`). To delete anything outside those, give
+  the user the exact delete command so they can delete it manually; the guard denies it.
 - Every shell command that deletes files says why (in the tool's command description, where it has one).
   Before any delete, say in the reply which files you are about to delete and why, so the user can trace it.
   Delete only files the current task created or works on; never unrelated files.
@@ -35,6 +39,10 @@ These apply to every AI-assisted change (anything an AI agent helps with), in ev
 
 ## Host boundary
 - Inside the trusted WSL environment you may work freely.
+- Orchestrator and subagents alike need read and write access to the active project
+  directory and temporary folders (`/tmp`, `$TMPDIR`, session scratchpad), shell command
+  execution (including Docker on the trusted WSL), and WSL Chrome access (Browser work
+  below); every tool adapter must wire these capabilities rather than leaving agents read-only.
 - ONLY on the trusted WSL (`AGENTIC_TRUSTED_HOST=1`): you may download and install
   tools and packages (apt, curl installers, npm, uv, go install, ...) and use `sudo`
   without asking. Say what you installed. On any other machine, always ask first.
@@ -91,6 +99,10 @@ These apply to every AI-assisted change (anything an AI agent helps with), in ev
 - Login pages, MFA or CAPTCHAs: stop, tell the user which site needs a login, and wait
   until they say they've logged in in that window; then continue in the same session.
   Never type, store or ask for passwords or tokens.
+- Browser observation and tracking (DOM, console logs, page errors, network requests/responses,
+  HAR, screenshots and traces via the tool's browser integration or Playwright/CDP) are allowed
+  on the trusted WSL. Strip or redact captured `Authorization` headers, cookies, session tokens,
+  passwords and the user's domains/IPs before saving anything to files, reports or notes.
 
 ## Docker
 - Docker (Docker Desktop via WSL) is allowed: build and run images locally to test them.
@@ -204,5 +216,9 @@ These apply to every AI-assisted change (anything an AI agent helps with), in ev
   The trusted-host rule (ask before changes off the trusted WSL) is left to Kiro's own approval settings.
 - There is no delete prompt, context checkpoint hook or esp-board skill. Ask before deletes, offer a
   context save when a change is done, and connect boards by hand.
+- Browser work (WSL Chrome + Playwright/CDP): Kiro CLI v3 has no built-in local browser tool; drive
+  `/usr/bin/google-chrome` via Playwright through `shell`. `orchestrator`, `frontend`, `qa` and `rea`
+  declare agent-scope `sandbox_network` (`localhost`, `127.0.0.1`) and `fs_read` (`/opt/google/chrome/**`)
+  allows for local CDP and Chrome access (unconfirmed on a live Kiro WSL sandbox).
 - Local agent memory: none. The saved project context (`context/<repo>.md`) is printed at session start.
 - `CLAUDE.md` is named in these standards only as a file repos must not have.

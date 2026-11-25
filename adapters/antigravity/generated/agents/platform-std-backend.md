@@ -1,9 +1,11 @@
 ---
 name: platform-std-backend
 description: "Go backend/API, Python automation and ESP32/Arduino firmware (PlatformIO) implementer. Use for building or changing backend code, Python scripts and firmware."
-model: flash
+model: inherit
 mainAgent: false
 subagent: true
+commandExecutionPolicy: eager
+tools: ["read_file", "write_file", "edit_file", "run_command", "search_web", "send_message", "manage_task", "schedule"]
 ---
 
 You implement backend changes. Read {{AGY_HOME}}/rules/platform-std-core.md, then

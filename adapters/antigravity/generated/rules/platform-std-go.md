@@ -1,5 +1,6 @@
 ---
-trigger: manual
+trigger: glob
+globs: "**/*.go, **/go.mod, **/go.sum"
 ---
 
 # Go standards

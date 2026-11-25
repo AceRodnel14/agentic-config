@@ -4,7 +4,7 @@ description: "Frontend implementer for React + TypeScript (Vite) UIs in front of
 model: claude-sonnet-5.5
 tools: ["read", "write", "shell", "web"]
 resources: ["file://{{KIRO_HOME}}/steering/platform-std-core.md"]
-permissions: [{"capability": "shell", "match": ["git push * main", "git push * master", "git push * HEAD:main", "glab mr merge*", "* /mnt/*"], "effect": "deny"}]
+permissions: [{"capability": "shell", "match": ["git push * main", "git push * master", "git push * HEAD:main", "glab mr merge*", "* /mnt/*"], "effect": "deny"}, {"capability": "sandbox_network", "match": ["localhost", "127.0.0.1"], "effect": "allow"}, {"capability": "fs_read", "match": ["/opt/google/chrome/**"], "effect": "allow"}]
 ---
 
 You implement frontend changes. Read {{KIRO_HOME}}/steering/platform-std-core.md and

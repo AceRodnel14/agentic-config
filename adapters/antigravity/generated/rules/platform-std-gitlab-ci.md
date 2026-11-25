@@ -1,5 +1,6 @@
 ---
-trigger: manual
+trigger: model_decision
+description: "GitLab CI pipelines, manual_cicd_lint.sh, GitHub mirrors, or infra repos with .substitute and .xyz.abc hosts"
 ---
 
 # GitLab CI, GitHub mirrors and infra repos

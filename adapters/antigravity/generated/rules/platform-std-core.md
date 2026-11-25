@@ -25,6 +25,10 @@ These apply to every AI-assisted change (anything an AI agent helps with), in ev
   (`<h3>`, `<ul><li>`, `<code>`), e.g. `-o merge_request.description="<h3>Summary</h3><ul><li>...</li></ul>"`.
   Every later push to the branch re-sends the updated title and description.
 - Never commit secrets, tokens, private hostnames or real account IDs.
+- Deletions are allowed only inside the active project directory or temporary folders
+  (`/tmp`, `$TMPDIR`, session scratchpad) — never the project root itself, a temp dir root,
+  or a glob at a temp dir root (no `rm -rf /tmp/*`). To delete anything outside those, give
+  the user the exact delete command so they can delete it manually; the guard denies it.
 - Every shell command that deletes files says why (in the tool's command description, where it has one).
   Before any delete, say in the reply which files you are about to delete and why, so the user can trace it.
   Delete only files the current task created or works on; never unrelated files.
@@ -35,6 +39,10 @@ These apply to every AI-assisted change (anything an AI agent helps with), in ev
 
 ## Host boundary
 - Inside the trusted WSL environment you may work freely.
+- Orchestrator and subagents alike need read and write access to the active project
+  directory and temporary folders (`/tmp`, `$TMPDIR`, session scratchpad), shell command
+  execution (including Docker on the trusted WSL), and WSL Chrome access (Browser work
+  below); every tool adapter must wire these capabilities rather than leaving agents read-only.
 - ONLY on the trusted WSL (`AGENTIC_TRUSTED_HOST=1`): you may download and install
   tools and packages (apt, curl installers, npm, uv, go install, ...) and use `sudo`
   without asking. Say what you installed. On any other machine, always ask first.
@@ -91,6 +99,10 @@ These apply to every AI-assisted change (anything an AI agent helps with), in ev
 - Login pages, MFA or CAPTCHAs: stop, tell the user which site needs a login, and wait
   until they say they've logged in in that window; then continue in the same session.
   Never type, store or ask for passwords or tokens.
+- Browser observation and tracking (DOM, console logs, page errors, network requests/responses,
+  HAR, screenshots and traces via the tool's browser integration or Playwright/CDP) are allowed
+  on the trusted WSL. Strip or redact captured `Authorization` headers, cookies, session tokens,
+  passwords and the user's domains/IPs before saving anything to files, reports or notes.
 
 ## Docker
 - Docker (Docker Desktop via WSL) is allowed: build and run images locally to test them.
@@ -192,18 +204,39 @@ These apply to every AI-assisted change (anything an AI agent helps with), in ev
 
 ## Antigravity specifics (experimental)
 - The main agent is `platform-std-orchestrator` (select it in `/agents`). Teammates are the custom agents
-  `platform-std-<name>`, started as subagents. A subagent starts from its own agent file, so every prompt
-  includes the repo, the scope, the reviewer's brief and the file paths. Follow-up work for a teammate
-  goes to the same subagent conversation when the tool allows it, otherwise to a new subagent call that
-  carries the previous report.
-- The tool's question prompt: ask the user in chat and wait for the answer.
-- The domain standards are not always loaded: read the matching rule file by path before working in
-  that area (Domain standards list above).
+  `platform-std-<name>`, started as subagents. Every agent sets `model: inherit` (Antigravity `agents/*.md`
+  accepts only `inherit`, `pro`, `flash`, or `flash_lite`, not exact model IDs), so subagents follow the
+  active session model (switch between Claude 5.5 and Gemini 4 Neon via the model picker or `/model` with
+  no config changes). Every agent explicitly declares `tools` (`read_file`, `write_file`, `edit_file`,
+  `run_command`, `search_web`, `send_message`, `manage_task`, `schedule`; plus `invoke_subagent` on
+  `orchestrator`, `qa`, `rea` and team/UI tools on `orchestrator`) and `commandExecutionPolicy: eager` on
+  all 8 agents (so git/MR commands, Docker, `uv`, package/provider downloads and WSL Chrome run without
+  sandbox prompts while `PreToolUse` enforces rules).
+  A subagent starts from its own agent file, so every prompt includes the repo, the scope, the reviewer's
+  brief and the file paths. Follow-up work for a teammate goes to the same subagent conversation when the
+  tool allows it, otherwise to a new subagent call that carries the previous report.
+- Browser work (WSL Chrome + Playwright/CDP): Antigravity's terminal sandbox unmounts `/opt` (breaking
+  `/usr/bin/google-chrome`), hides WSLg sockets and blocks `unshare`, and IDE `/browser` is
+  local-workspace-only. Running all 8 agents with `commandExecutionPolicy: eager` lets Playwright +
+  `/usr/bin/google-chrome` (headless or visible via WSLg with `~/.cache/claude-chrome`) launch and track
+  DOM, console and network events directly while `PreToolUse` guards `/mnt/`, `.substitute` (including
+  `file://` URLs on browser/MCP tools), git and cluster rules.
+- The tool's question prompt: `ask_question` for `platform-std-orchestrator` (or plain chat for yes/no
+  questions); subagents report questions to the orchestrator or ask in chat and wait for the answer.
+- Domain standards use `trigger: glob` (`go`, `python`, `terraform` with comma-separated `globs`) or
+  `trigger: model_decision` (`apps`, `containers`, `embedded`, `frontend`, `gitlab-ci`); subagents still
+  read the matching `{{AGY_HOME}}/rules/platform-std-*.md` file by path before working in that area
+  because auto-loading inside `invoke_subagent` is not guaranteed.
 - The platform-std guard hook denies rule breaks and asks before Windows executables. The trusted-host
   rule (ask before changes off the trusted WSL) is left to Antigravity's own review settings.
   Hook failures are not documented, so the hook blocks on its own errors. Never work around a deny:
   tell the user what was blocked and why.
-- There is no delete prompt, context checkpoint hook or esp-board skill. Ask before deletes, offer a
-  context save when a change is done, and connect boards by hand.
+- There is no delete prompt, context checkpoint hook or esp-board skill. Deletions outside the
+  project directory or temporary folders (`/tmp`, `$TMPDIR`, session scratchpad) are denied by the
+  guard (give the user the delete command to run manually); ask before in-project deletes, offer a
+  context save when a change is done, and hand ESP32 board commands (`pio run -t
+  upload|uploadfs|erase|monitor`, `esptool`, `usbipd` — hard-denied by the Antigravity guard) to the user
+  in one fenced `bash` block (local builds and native tests like `pio run`, `pio test -e native` and
+  `pio check` run directly).
 - Local agent memory: none. The saved project context (`context/<repo>.md`) is added at session start.
 - `CLAUDE.md` is named in these standards only as a file repos must not have.

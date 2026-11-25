@@ -275,7 +275,7 @@ never edits the tool's settings, permissions or MCP files. Rerun it after every 
 | | Claude Code | Kiro CLI v3 | Antigravity (experimental) |
 | :- | :- | :- | :- |
 | Installed to | plugin marketplace | `~/.kiro` (`KIRO_HOME`) | `~/.gemini/config` (`AGY_HOME`) |
-| Standards | `core.md` at session start | steering (`core` always, others on demand) | rules (`core` always on, others manual) |
+| Standards | `core.md` at session start | steering (`core` always, others on demand) | rules (`core` always on, others `glob`/`model_decision`) |
 | Saved project context | `SessionStart` hook | `SessionStart` hook stdout | `SessionStart` hook `injectSteps` |
 | Team | orchestrator + teammates that message each other | orchestrator + subagents that report back only | orchestrator (`mainAgent`) + subagents |
 | Guard (git/MR rules, `/mnt`, `.substitute`) | `PreToolUse` deny/ask | `PreToolUse` exit 2 (asks become denies) + agent `permissions` deny | `PreToolUse` deny/ask JSON |
@@ -300,19 +300,35 @@ the agents use `claude-opus-5.5` and `claude-sonnet-5.5`).
 ./install.sh antigravity
 ```
 
-Then select `platform-std-orchestrator` in `/agents`. If you already have a
+Then select `platform-std-orchestrator` in `/agents`. Each generated agent declares
+explicit `tools` (`read_file`, `write_file`, `edit_file`, `run_command`, etc.; plus
+`invoke_subagent` on `orchestrator`, `qa` and `rea`) and `commandExecutionPolicy: eager`
+(so git/MR commands, Docker, `uv` and WSL Chrome via Playwright/CDP run without sandbox
+prompts while `PreToolUse` blocks forbidden actions). If you already have a
 `~/.gemini/config/hooks.json`, install stops and prints the entries to merge by hand.
 It never writes `~/.gemini/GEMINI.md`, `AGENTS.md` or the CLI settings.
 
-Limits, all unconfirmed on a real install:
+Limits, mostly unconfirmed across all surfaces:
 - What Antigravity does when a hook crashes or times out isn't documented; the guard
   blocks on its own errors, but a crash before it runs may let the call through.
+- `hooks.json` matches Antigravity IDE (`read_file`, `write_file`, `edit_file`) and
+  App/CLI (`view_file`, `write_to_file`, `replace_file_content`, `multi_replace_file_content`,
+  `list_dir`, `find_by_name`, `grep_search`) file tools, browser/MCP tools
+  (`open_browser_url`, `browser_.*`, `call_mcp_tool`, `mcp_.*`), and `run_command`; whether
+  Antigravity App/CLI accept the IDE tool names in `agents/*.md` `tools:` is unconfirmed.
 - The App and IDE deny lists live in the UI and can't be generated. The real barrier for
   `main` is the protected branch on the server.
 - Optional second layer for the CLI, added by hand to `~/.gemini/antigravity-cli/settings.json`:
   `"permissions": {"deny": ["git push * main", "git push * master", "glab mr merge*"]}`
   (check the key names against the CLI docs first).
-- Model tiers map to `pro` (orchestrator, reviewer, rea) and `flash` (the rest).
+- All 8 agents use `model: inherit` (`agy` accepts only `inherit`, `pro`, `flash`, or
+  `flash_lite` in `agents/*.md`, not exact model IDs), so subagents follow the active
+  session model and switch cleanly between Claude 5.5 and Gemini 4 Neon via the model
+  picker or `/model` with no config changes.
+- Domain rules use `trigger: glob` (`go`, `python`, `terraform` with comma-separated
+  `globs`) or `trigger: model_decision` (`apps`, `containers`, `embedded`, `frontend`,
+  `gitlab-ci`); subagents still read their matching rule file by path. ESP32 board
+  flash/monitor commands are denied by the guard and handed to the user.
 
 ## Develop
 
@@ -343,4 +359,4 @@ Rule: no secrets, tokens or real account IDs anywhere in this repo.
 
 ---
 
-_Developed with assistance from AI (Claude Opus 5.5 and Claude Sonnet 5.5 in Claude Code)._
+_Developed with assistance from AI (Claude Opus 5.5 and Claude Sonnet 5.5 in Claude Code, Gemini 4 in Antigravity)._

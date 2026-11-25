@@ -167,3 +167,10 @@ def test_cluster_change_denied(repo: Path, command: str) -> None:
 )
 def test_cluster_read_only_allowed(repo: Path, command: str) -> None:
     assert decision(command, repo) == "allow"
+
+
+def test_delete_outside_project_and_temp_denied(repo: Path) -> None:
+    assert decision("rm -rf /etc/hosts", repo) == "deny"
+    assert decision("rm -rf /tmp/*", repo) == "deny"
+    assert decision("rm -f temp.txt", repo) == "allow"
+    assert decision("rm -rf /tmp/my-run", repo) == "allow"

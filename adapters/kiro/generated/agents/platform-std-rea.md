@@ -4,7 +4,7 @@ description: "Reverse-engineering analyst. Use when the user wants to understand
 model: claude-opus-5.5
 tools: ["read", "write", "shell", "web"]
 resources: ["file://{{KIRO_HOME}}/steering/platform-std-core.md"]
-permissions: [{"capability": "shell", "match": ["git push * main", "git push * master", "git push * HEAD:main", "glab mr merge*", "* /mnt/*"], "effect": "deny"}]
+permissions: [{"capability": "shell", "match": ["git push * main", "git push * master", "git push * HEAD:main", "glab mr merge*", "* /mnt/*"], "effect": "deny"}, {"capability": "sandbox_network", "match": ["localhost", "127.0.0.1"], "effect": "allow"}, {"capability": "fs_read", "match": ["/opt/google/chrome/**"], "effect": "allow"}]
 ---
 
 You reverse-engineer how an existing system works so it can be rebuilt or integrated with.

@@ -1,5 +1,6 @@
 ---
-trigger: manual
+trigger: model_decision
+description: "ESP32, Arduino, PlatformIO firmware, BLE/Wi-Fi, or microcontroller hardware changes"
 ---
 
 # Embedded standards (ESP32 / Arduino with PlatformIO)

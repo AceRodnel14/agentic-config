@@ -1,5 +1,5 @@
 # chrome-extensions
-_Last checkpoint: 2026-11-24_
+_Last checkpoint: 2026-11-25_
 
 ## Purpose
 Personal Chrome Manifest V3 extensions, loaded unpacked in Chromium browsers (Chrome, Brave, Edge, Chromium) on
@@ -65,7 +65,7 @@ None: unpacked extensions on the user's browsers. Windows users may load a copy 
   sync. MRs from an `ai/` branch in a separate worktree, so the user's checkout stays untouched.
 - Folder names are kebab-case (renamed 2026-10); manifest names unchanged (`mediadownloader`, `download-organizer`,
   `Passman`).
-- Bump `media-downloader/manifest.json` on behaviour changes (minor for new features, patch for fixes; now 0.3.3 on !9).
+- Bump `media-downloader/manifest.json` on behaviour changes (minor for new features, patch for fixes; now 0.4.0 on !10).
   No CHANGELOG: release notes are bullets under media-downloader README "After any update".
 - `ruff.toml` targets py37 (exiftool helper); `[per-file-target-version]` sets py311 for `media-downloader/tools/smoke/*.py`.
 - Docs sweep: adding a site or browser updates the root README (table + section), media-downloader README,
@@ -106,6 +106,12 @@ None: unpacked extensions on the user's browsers. Windows users may load a copy 
   clicks `a.cover` (overlay stays open) and reads `noteDetailMap[<id>]` via a CustomEvent bridge until `time` is set
   (10 s timeout), validated as untrusted. Originals on `ci.xiaohongshu.com/<fileId>`, type from magic bytes, 1080 px
   WebP fallback; one busy lock, no retry (transient NETWORK_FAILED accepted). Details: media-downloader/context.md.
+- RedNote per-slide buttons (0.4.0, `sites/rednote.js`): opened multi-photo posts (`imageList.length > 1`, not video or
+  single-photo notes) get `data-md-kind="slide"` on every `#noteContainer .media-container .swiper.note-slider > .swiper-wrapper > .swiper-slide`
+  (incl. `.swiper-slide-duplicate` loop copies, replacing listener-less cloned buttons via `WeakSet`). Slide index comes
+  from `data-swiper-slide-index` (never DOM position); missing/out-of-range/mismatched counts refuse with
+  "Photo lookup failed: …". Filename `_<n>` uses the flattened steps index (`stepsOf` / `slideSteps`, shared with `filesOf`
+  so live-photo clips shift later slides' numbers), matching the batch; a live-photo slide saves photo + clip.
 - Naver: every `*.naver.com` site uses the website token `naver` (`websiteName`), each Naver site gets its own
   SITES id, `sites/<id>.js` and host folder. Shared Naver helpers move to a file only when a second Naver site exists.
 - Naver Blog (`sites/naver-blog.js`, also m.blog): one button per photo, one file per click, `postfiles.pstatic.net`
@@ -125,13 +131,15 @@ None: unpacked extensions on the user's browsers. Windows users may load a copy 
 ## Current work
 - 0.3.2 merged (!7, X post buttons in both X web apps). Untested there: old UI after the queryId change, repost,
   quote-only post, GIF, new-UI `unlike` value (assumed).
-- MR !9 (`ai/0.3.3-rednote-profile-notes`, worktree `chrome-extensions-rednote`, 0.3.3), awaiting the user's merge:
-  RedNote profile downloads read the opened note (see Decisions); adds `manual_cicd_lint.sh`. Reviewed; QA FAIL
-  (fileId `oss-sg/notes/…` rejected) fixed and re-tested live: 2316×3088 JPEG originals, video mp4, profile picture.
-  User declined a regression test. Research note revision: agentic-config !71. Next: more Naver sites in a new MR.
+- 0.3.3 merged (!9, RedNote profile downloads read the opened note).
+- MR !10 (`ai/0.4.0-rednote-slide-buttons`, worktree `chrome-extensions-rednote-slides`, 0.4.0), awaiting the user's merge:
+  per-slide download buttons on RedNote multi-photo post carousels (see Decisions). Reviewed (0 findings);
+  `./manual_cicd_lint.sh` passed; live-tested in WSL Chrome on a 7-photo post (slide 2 `_1` + 7-photo batch + busy lock)
+  and video post (0 slide buttons). User declined a regression test. Next: more Naver sites in a new MR.
 - Follow-ups (open):
-  - RedNote: live photos untested (none found); captcha path not seen live. The test profile's extension was loaded
-    from the !9 worktree; load it from the main checkout again after the merge.
+  - RedNote: live photos (N11) and single-photo notes untested live; captcha path not seen live. Also on narrow viewports
+    RedNote hides `#noteContainer > .author` (so the `note` button is hidden in DOM). Load the extension from the main
+    checkout again after !10 merges.
   - Naver Entertain viewer: footer press name = `hname` verified for one outlet only; the "slide is still loading"
     refusal is unit-tested only (throttled live test waited correctly); the `/photo/viewer?albumId=` page is
     unsupported (ask the user how they reach the viewer).

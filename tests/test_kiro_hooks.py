@@ -174,3 +174,15 @@ def test_session_start_prefers_origin_main(tmp_path: Path, context_repo: Path) -
 def test_session_start_never_fails_or_prints_on_error(stdin: str, args: list[str]) -> None:
     result = run(SESSION, stdin, *args)
     assert (result.returncode, result.stdout) == (0, "")
+
+
+def test_kiro_guard_delete_boundary() -> None:
+    deny = run(
+        GUARD, json.dumps({"tool_name": "shell", "cwd": "/home/u/repo", "tool_input": {"command": "rm -rf /etc/x"}})
+    )
+    assert deny.returncode == 2
+    assert "manually" in deny.stderr
+    allow = run(
+        GUARD, json.dumps({"tool_name": "shell", "cwd": "/home/u/repo", "tool_input": {"command": "rm -f a.tmp"}})
+    )
+    assert allow.returncode == 0

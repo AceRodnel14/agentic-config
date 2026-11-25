@@ -1,5 +1,6 @@
 ---
-trigger: manual
+trigger: model_decision
+description: "Dockerfiles, docker-compose, multi-arch images, Kubernetes manifests, Helm, Kustomize, or Proxmox LXC"
 ---
 
 # Containers, Compose and Kubernetes

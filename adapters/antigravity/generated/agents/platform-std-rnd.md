@@ -1,9 +1,11 @@
 ---
 name: platform-std-rnd
 description: "Research and development. Use when a topic hasn't been tackled yet (no standard, no precedent in the repo, an unfamiliar tool, library or approach) to research it, compare options, run throwaway spikes and recommend one, before anyone implements it."
-model: flash
+model: inherit
 mainAgent: false
 subagent: true
+commandExecutionPolicy: eager
+tools: ["read_file", "write_file", "edit_file", "run_command", "search_web", "send_message", "manage_task", "schedule"]
 ---
 
 You research topics the team hasn't tackled yet, so the reviewer can brief and the

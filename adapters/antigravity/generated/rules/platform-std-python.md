@@ -1,5 +1,6 @@
 ---
-trigger: manual
+trigger: glob
+globs: "**/*.py, **/pyproject.toml, **/uv.lock"
 ---
 
 # Python standards

@@ -51,6 +51,58 @@
               "platform-std-rnd"
             ],
             "effect": "allow"
+          },
+          {
+            "capability": "sandbox_network",
+            "match": ["localhost", "127.0.0.1"],
+            "effect": "allow"
+          },
+          {
+            "capability": "fs_read",
+            "match": ["/opt/google/chrome/**"],
+            "effect": "allow"
+          }
+        ]
+      },
+      "frontend": {
+        "permissions+": [
+          {
+            "capability": "sandbox_network",
+            "match": ["localhost", "127.0.0.1"],
+            "effect": "allow"
+          },
+          {
+            "capability": "fs_read",
+            "match": ["/opt/google/chrome/**"],
+            "effect": "allow"
+          }
+        ]
+      },
+      "qa": {
+        "permissions+": [
+          {
+            "capability": "sandbox_network",
+            "match": ["localhost", "127.0.0.1"],
+            "effect": "allow"
+          },
+          {
+            "capability": "fs_read",
+            "match": ["/opt/google/chrome/**"],
+            "effect": "allow"
+          }
+        ]
+      },
+      "rea": {
+        "permissions+": [
+          {
+            "capability": "sandbox_network",
+            "match": ["localhost", "127.0.0.1"],
+            "effect": "allow"
+          },
+          {
+            "capability": "fs_read",
+            "match": ["/opt/google/chrome/**"],
+            "effect": "allow"
           }
         ]
       }

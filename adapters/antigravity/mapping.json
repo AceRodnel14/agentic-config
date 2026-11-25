@@ -6,16 +6,70 @@
     "ref": "{{AGY_HOME}}/rules/platform-std-{name}.md",
     "front_matter": {
       "core": {"trigger": "always_on"},
-      "*": {"trigger": "manual"}
+      "*": {"trigger": "manual"},
+      "go": {"trigger": "glob", "globs": "**/*.go, **/go.mod, **/go.sum"},
+      "python": {"trigger": "glob", "globs": "**/*.py, **/pyproject.toml, **/uv.lock"},
+      "terraform": {"trigger": "glob", "globs": "**/*.tf, **/*.tfvars, **/.terraform.lock.hcl"},
+      "embedded": {
+        "trigger": "model_decision",
+        "description": "ESP32, Arduino, PlatformIO firmware, BLE/Wi-Fi, or microcontroller hardware changes"
+      },
+      "apps": {
+        "trigger": "model_decision",
+        "description": "Creating or updating containerized Go/React web apps, Postgres or MongoDB stores, /healthz, /readyz, or dockerdesc.md"
+      },
+      "containers": {
+        "trigger": "model_decision",
+        "description": "Dockerfiles, docker-compose, multi-arch images, Kubernetes manifests, Helm, Kustomize, or Proxmox LXC"
+      },
+      "frontend": {
+        "trigger": "model_decision",
+        "description": "React, TypeScript, and Vite UIs or plain HTML, CSS, and JS UIs for ESP devices"
+      },
+      "gitlab-ci": {
+        "trigger": "model_decision",
+        "description": "GitLab CI pipelines, manual_cicd_lint.sh, GitHub mirrors, or infra repos with .substitute and .xyz.abc hosts"
+      }
     }
   },
   "roles": {
     "dest": "agents/platform-std-{name}.md",
     "quote_front_matter": true,
-    "models": {"opus": "pro", "sonnet": "flash"},
+    "models": {"opus": "inherit", "sonnet": "inherit"},
     "front_matter": {
-      "*": {"name": "platform-std-{name}", "mainAgent": false, "subagent": true},
-      "orchestrator": {"mainAgent": true, "subagent": false}
+      "*": {
+        "name": "platform-std-{name}",
+        "mainAgent": false,
+        "subagent": true,
+        "commandExecutionPolicy": "eager",
+        "tools": [
+          "read_file",
+          "write_file",
+          "edit_file",
+          "run_command",
+          "search_web",
+          "send_message",
+          "manage_task",
+          "schedule"
+        ]
+      },
+      "orchestrator": {
+        "mainAgent": true,
+        "subagent": false,
+        "tools+": [
+          "invoke_subagent",
+          "manage_subagents",
+          "ask_question",
+          "update_focus",
+          "update_steps"
+        ]
+      },
+      "qa": {
+        "tools+": ["invoke_subagent"]
+      },
+      "rea": {
+        "tools+": ["invoke_subagent"]
+      }
     }
   },
   "rewrites": [
@@ -35,6 +89,18 @@
         "PreToolUse": [
           {
             "matcher": "run_command",
+            "hooks": [{"type": "command", "command": "python3 -B \"{{AGY_HOME}}/platform-std/scripts/antigravity_guard.py\"", "timeout": 10}]
+          },
+          {
+            "matcher": "read_file",
+            "hooks": [{"type": "command", "command": "python3 -B \"{{AGY_HOME}}/platform-std/scripts/antigravity_guard.py\"", "timeout": 10}]
+          },
+          {
+            "matcher": "write_file",
+            "hooks": [{"type": "command", "command": "python3 -B \"{{AGY_HOME}}/platform-std/scripts/antigravity_guard.py\"", "timeout": 10}]
+          },
+          {
+            "matcher": "edit_file",
             "hooks": [{"type": "command", "command": "python3 -B \"{{AGY_HOME}}/platform-std/scripts/antigravity_guard.py\"", "timeout": 10}]
           },
           {
@@ -63,6 +129,22 @@
           },
           {
             "matcher": "grep_search",
+            "hooks": [{"type": "command", "command": "python3 -B \"{{AGY_HOME}}/platform-std/scripts/antigravity_guard.py\"", "timeout": 10}]
+          },
+          {
+            "matcher": "open_browser_url",
+            "hooks": [{"type": "command", "command": "python3 -B \"{{AGY_HOME}}/platform-std/scripts/antigravity_guard.py\"", "timeout": 10}]
+          },
+          {
+            "matcher": "browser_.*",
+            "hooks": [{"type": "command", "command": "python3 -B \"{{AGY_HOME}}/platform-std/scripts/antigravity_guard.py\"", "timeout": 10}]
+          },
+          {
+            "matcher": "call_mcp_tool",
+            "hooks": [{"type": "command", "command": "python3 -B \"{{AGY_HOME}}/platform-std/scripts/antigravity_guard.py\"", "timeout": 10}]
+          },
+          {
+            "matcher": "mcp_.*",
             "hooks": [{"type": "command", "command": "python3 -B \"{{AGY_HOME}}/platform-std/scripts/antigravity_guard.py\"", "timeout": 10}]
           }
         ]

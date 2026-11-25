@@ -1,5 +1,6 @@
 ---
-trigger: manual
+trigger: model_decision
+description: "Creating or updating containerized Go/React web apps, Postgres or MongoDB stores, /healthz, /readyz, or dockerdesc.md"
 ---
 
 # New applications

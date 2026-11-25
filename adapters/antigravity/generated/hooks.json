@@ -12,6 +12,36 @@
         ]
       },
       {
+        "matcher": "read_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B \"{{AGY_HOME}}/platform-std/scripts/antigravity_guard.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B \"{{AGY_HOME}}/platform-std/scripts/antigravity_guard.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B \"{{AGY_HOME}}/platform-std/scripts/antigravity_guard.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
         "matcher": "write_to_file",
         "hooks": [
           {
@@ -73,6 +103,46 @@
       },
       {
         "matcher": "grep_search",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B \"{{AGY_HOME}}/platform-std/scripts/antigravity_guard.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "open_browser_url",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B \"{{AGY_HOME}}/platform-std/scripts/antigravity_guard.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "browser_.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B \"{{AGY_HOME}}/platform-std/scripts/antigravity_guard.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "call_mcp_tool",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B \"{{AGY_HOME}}/platform-std/scripts/antigravity_guard.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "mcp_.*",
         "hooks": [
           {
             "type": "command",

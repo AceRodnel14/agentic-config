@@ -53,6 +53,12 @@ def main() -> None:
     else:
         kind = "read"
     cwd = event.get("cwd")
+    home = os.environ.get("HOME", "")
+    raw_tmp = os.environ.get("TMPDIR", "")
+    tmpdir = raw_tmp if raw_tmp.startswith("/") and os.path.normpath(raw_tmp) != "/" else ""
+    temp_roots = ["/tmp", os.path.realpath("/tmp")]
+    if tmpdir:
+        temp_roots.extend([tmpdir, os.path.realpath(tmpdir)])
     call = guard_rules.Call(
         kind=kind,
         command=command or "",
@@ -60,6 +66,9 @@ def main() -> None:
         cwd=cwd if isinstance(cwd, str) and cwd else os.getcwd(),
         trusted_host=None,
         board="unsupported",
+        temp_dirs=tuple(dict.fromkeys(temp_roots)),
+        tmpdir=tmpdir,
+        home=home,
     )
     decision, reason = guard_rules.check(call)
     if decision != "allow":  # ask has no Kiro equivalent: treat it as deny

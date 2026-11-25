@@ -148,3 +148,92 @@ def test_check_never_raises() -> None:
     decision, reason = check(bad)
     assert decision == "deny"
     assert reason
+
+
+def del_call(command: str, **extra: object) -> tuple[str, str]:
+    defaults: dict[str, object] = {
+        "cwd": "/home/u/repo",
+        "temp_dirs": ("/tmp", "/var/tmp/custom", "/home/u/.gemini/antigravity/brain/conv1/scratch"),
+        "tmpdir": "/var/tmp/custom",
+        "home": "/home/u",
+    }
+    defaults.update(extra)
+    return check(Call("shell", command=command, **defaults))  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "rm foo.txt",
+        "rm -f sub/bar.log",
+        "rm -rf ./dist",
+        "rm -f *.log",
+        "rmdir empty_dir",
+        "unlink temp.sock",
+        "shred -u secret.tmp",
+        "rm -rf /home/u/repo/build",
+        "rm -rf /tmp/my-run",
+        "rm -f /tmp/my-run/*",
+        "rm -rf $TMPDIR/my-run",
+        "rm -rf ${TMPDIR}/my-run/file.txt",
+        "rm -rf ~/.gemini/antigravity/brain/conv1/scratch/spike",
+        "cd sub && rm file.txt",
+        "find . -name '*.tmp' -delete",
+        "find /tmp/my-run -type f -exec rm -f {} +",
+        "git rm old.go",
+        "git clean -fd",
+        "git -C /home/u/repo clean -fx",
+        "git clean -nd /etc",
+        "docker rm -f my-container",
+        "git push origin --delete ai/old",
+        "grep -rn 'rm -rf /etc' .",
+        "cat <<'EOF'\nrm -rf /etc/hosts\nEOF",
+    ],
+)
+def test_delete_boundary_allows(command: str) -> None:
+    assert del_call(command) == ("allow", "")
+
+
+@pytest.mark.parametrize(
+    ("command", "needle"),
+    [
+        ("rm -rf /etc/hosts", "outside the project directory"),
+        ("rm -rf ../other-repo/file", "outside the project directory"),
+        ("rm -rf ../*", "outside the project directory"),
+        ("rm -rf .", "outside the project directory"),
+        ("rm -rf /home/u/repo", "outside the project directory"),
+        ("rm -rf /", "outside the project directory"),
+        ("rm -rf ~", "outside the project directory"),
+        ("rm -rf ~/.ssh/id_ed25519", "outside the project directory"),
+        ("rm -rf ~other/file", "outside the project directory"),
+        ("rm -rf /home/u/.gemini/antigravity/brain/other/scratch/x", "outside the project directory"),
+        ("rm -rf /tmp", "temporary directory root"),
+        ("rm -rf /tmp/*", "temporary directory root"),
+        ("rm -rf /tmp/foo*", "temporary directory root"),
+        ("rm -rf /tmp/sub/../*", "temporary directory root"),
+        ("rm -rf $TMPDIR", "temporary directory root"),
+        ("rm -rf $TMPDIR/*", "temporary directory root"),
+        ("rm -rf $UNKNOWN_DIR/file", "outside the project directory"),
+        ("rm -rf $(echo /etc/hosts)", "outside the project directory"),
+        ("(cd /etc && rm hosts)", "outside the project directory"),
+        ("cd /etc && rm hosts", "outside the project directory"),
+        ("cd - && rm file.txt", "outside the project directory"),
+        ("pushd sub && rm file.txt", "outside the project directory"),
+        ('bash -c "rm -rf /etc/hosts"', "outside the project directory"),
+        ("sudo rm -rf /var/log/app.log", "outside the project directory"),
+        ("timeout 10 rm -rf /etc/hosts", "outside the project directory"),
+        ("watch -n 1 rm -rf /etc/hosts", "outside the project directory"),
+        ("find /etc -name '*.conf' -delete", "outside the project directory"),
+        ("find /tmp -name '*.tmp' -delete", "temporary directory root"),
+        ("find /etc -exec /bin/rm -f {} +", "outside the project directory"),
+        ("find /etc -exec sudo rm -f {} +", "outside the project directory"),
+        ("git -C /home/u/other rm foo.txt", "outside the project directory"),
+        ("git -C /home/u/other clean -fd", "outside the project directory"),
+        ("printf 'a\\n' | xargs rm -f", "outside the project directory"),
+    ],
+)
+def test_delete_boundary_denies(command: str, needle: str) -> None:
+    got, reason = del_call(command)
+    assert got == "deny"
+    assert needle in reason
+    assert "manually" in reason

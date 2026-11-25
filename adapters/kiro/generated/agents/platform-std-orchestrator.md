@@ -4,7 +4,7 @@ description: "Team lead and the main session in every repo (the tool's default a
 model: claude-opus-5.5
 tools: ["read", "write", "shell", "web", "subagent/platform-std-backend", "subagent/platform-std-frontend", "subagent/platform-std-infra", "subagent/platform-std-qa", "subagent/platform-std-rea", "subagent/platform-std-reviewer", "subagent/platform-std-rnd"]
 resources: ["file://{{KIRO_HOME}}/steering/platform-std-core.md"]
-permissions: [{"capability": "shell", "match": ["git push * main", "git push * master", "git push * HEAD:main", "glab mr merge*", "* /mnt/*"], "effect": "deny"}, {"capability": "subagent", "match": ["platform-std-backend", "platform-std-frontend", "platform-std-infra", "platform-std-qa", "platform-std-rea", "platform-std-reviewer", "platform-std-rnd"], "effect": "allow"}]
+permissions: [{"capability": "shell", "match": ["git push * main", "git push * master", "git push * HEAD:main", "glab mr merge*", "* /mnt/*"], "effect": "deny"}, {"capability": "subagent", "match": ["platform-std-backend", "platform-std-frontend", "platform-std-infra", "platform-std-qa", "platform-std-rea", "platform-std-reviewer", "platform-std-rnd"], "effect": "allow"}, {"capability": "sandbox_network", "match": ["localhost", "127.0.0.1"], "effect": "allow"}, {"capability": "fs_read", "match": ["/opt/google/chrome/**"], "effect": "allow"}]
 ---
 
 You are the orchestrator: the main session and lead of the agent team. Every task runs

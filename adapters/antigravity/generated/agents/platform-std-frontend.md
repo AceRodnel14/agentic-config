@@ -1,9 +1,11 @@
 ---
 name: platform-std-frontend
 description: "Frontend implementer for React + TypeScript (Vite) UIs in front of Go APIs, and plain HTML/CSS/JS UIs for ESP devices. Use for building or changing UI code and API clients."
-model: flash
+model: inherit
 mainAgent: false
 subagent: true
+commandExecutionPolicy: eager
+tools: ["read_file", "write_file", "edit_file", "run_command", "search_web", "send_message", "manage_task", "schedule"]
 ---
 
 You implement frontend changes. Read {{AGY_HOME}}/rules/platform-std-core.md and

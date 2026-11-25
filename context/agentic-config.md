@@ -1,5 +1,5 @@
 # agentic-config
-_Last checkpoint: 2026-11-22_
+_Last checkpoint: 2026-11-25_
 
 ## Purpose
 The user's shared standards, agent team and project context for several AI coding tools:
@@ -26,9 +26,13 @@ and `research/` (rnd notes).
 - `adapters/kiro/`: mapping, `scripts/` (kiro_guard: exit 2 blocks, asks become denies, fails
   closed; kiro_session_start prints saved context), `extra/steering/platform-std-kiro.md`
   (appended to core) -> `generated/` (mirrors `~/.kiro`: agents, steering, hooks, platform-std/).
-- `adapters/antigravity/`: same shape -> `generated/` (mirrors `~/.gemini/config`: rules,
-  agents with `mainAgent` orchestrator, root `hooks.json`, platform-std/). Guard prints
-  deny/ask/allow JSON, fails closed; session start returns `injectSteps`.
+- `adapters/antigravity/`: same shape -> `generated/` (mirrors `~/.gemini/config`: rules with
+  `core` `always_on` and domain rules on `glob`/`model_decision`, 8 agents with `mainAgent`
+  orchestrator, `model: inherit`, explicit `tools`, `commandExecutionPolicy: eager` on all 8
+  agents, root `hooks.json` matching IDE + App/CLI file/shell + browser/MCP tools,
+  platform-std/). Guard prints deny/ask/allow JSON, fails closed, extracts paths from known path
+  keys and `file://` URLs (incl. `call_mcp_tool` `Arguments`); session start returns
+  `injectSteps`.
 - `install.sh claude|kiro|antigravity`: refuses a stale build; copies (no symlinks), fills
   `{{KIRO_HOME}}`/`{{AGY_HOME}}`/`{{CONTEXT_REPO}}`, writes only changes, prunes stale
   `platform-std-*`, never edits tool settings/permissions/MCP; stops on a foreign Antigravity
@@ -42,7 +46,7 @@ and `research/` (rnd notes).
 ## How to build, test, run
 - After any change under `core/` or `adapters/`: `python3 build.py`, commit the generated
   trees with it; `python3 build.py --check` (also run by `tests/test_build.py`).
-- Tests: `uv run --with pytest pytest tests` (283 at 1.0.0; run twice), stdlib only.
+- Tests: `uv run --with pytest pytest tests` (375 at 1.0.3; run twice), stdlib only.
   Lint: `uvx ruff check .`, `uvx ruff format --check .`, `shellcheck install.sh`.
 - `claude plugin validate .`; mods: `claude plugin test adapters/claude/<mod>`
   (agent-watch 7, change-scope 30, burn-meter 7, chime 7).
@@ -77,7 +81,9 @@ marketplaces: `marketplace update` + `plugin update` per plugin. Kiro/Antigravit
   ownerless work (core text, README, CHANGELOG, notes, skills). Large changes land as reviewable
   steps (1.0.0: move, build with Claude output identical, Kiro, Antigravity).
 - Agent models: backend, frontend, infra, qa, rnd on Sonnet; orchestrator, reviewer, rea on Opus
-  (Kiro `claude-opus-5.5`/`claude-sonnet-5.5`, Antigravity `pro`/`flash`, both unverified).
+  (Kiro `claude-opus-5.5`/`claude-sonnet-5.5`, unverified; Antigravity all 8 on `inherit` so
+  subagents follow the active session model across Claude 5.5 and manual Gemini 4 Neon switches —
+  `agy 1.5.16` accepts only `inherit`/`pro`/`flash`/`flash_lite` in `agents/*.md`).
 - README credit line: `_Developed with assistance from AI (<model> in <tool>)._`, entries added.
 - QA: functional check by default; regression test only on the user's yes (asked after each MR push).
 
@@ -106,18 +112,47 @@ marketplaces: `marketplace update` + `plugin update` per plugin. Kiro/Antigravit
   price table in `hooks/pricing.ts`.
 
 ## Current work
-- 1.0.0 multi-tool restructure merged (MR !65). Its main pipeline failed: CI's
-  `python3.12-alpine` test image has no bash, so `tests/test_install.py` now skips without bash
-  (1.0.1, shipped in the context MR !66 at the user's choice). Install tests run only locally.
+- 1.0.0 multi-tool restructure merged (MR !65), 1.0.1 CI alpine bash skip merged (MR !66),
+  1.0.2 compact reply rules + token-reduction note merged.
+- 1.0.3 (MR !74): `core.md` + `core/scripts/guard_rules.py` enforce delete boundaries across all
+  three tools (deletions allowed only inside the active project directory or temp folders
+  `/tmp`, `$TMPDIR`, session scratchpad; never project/temp root or temp-root globs; outside
+  deletes denied so the agent hands the command to the user) and state baseline orchestrator +
+  subagent capabilities (workspace/temp read/write, shell incl. Docker on trusted WSL, WSL
+  Chrome); `adapters/antigravity/` sets `model: inherit` on all 8 agents, upgrades domain rules to
+  `trigger: glob` (`go`, `python`, `terraform` with comma-separated `globs` strings) and
+  `trigger: model_decision` (`apps`, `containers`, `embedded`, `frontend`, `gitlab-ci`), adds
+  explicit `tools` (`read_file`, `write_file`, `edit_file`, `run_command`, `search_web`,
+  `send_message`, `manage_task`, `schedule`, plus `invoke_subagent` on orchestrator/qa/rea and
+  team/UI tools on orchestrator) and `commandExecutionPolicy: eager` on all 8 agents (for
+  git/MR, Docker, `uv` and WSL Chrome via Playwright/CDP since sandbox unmounts `/opt` and hides
+  WSLg sockets) after live Antigravity IDE checks confirmed omitted `tools:` falls back to 6
+  read-only/misc tools, documents browser tracking + secret redaction (`core.md`) and ESP32
+  guard rules, updates `hooks.json` + `antigravity_guard.py` for IDE tool names, path-key-only
+  extraction and browser/MCP `file://` URL guards, and adds Kiro `sandbox_network`/`fs_read`
+  Chrome allows (`agy 1.5.16` strict validation passes 8 agents + 9 rules).
 - User checks on real installs: Kiro (hook fires with real `tool_name`, exit 2 blocks,
-  SessionStart stdout reaches context, model IDs via `--list-models`); Antigravity (hook crash
-  and timeout behaviour, deny under eager/auto/Turbo, `allow` not loosening review, SessionStart
-  for subagents, `pro`/`flash`, rule files accepted).
+  SessionStart stdout reaches context, model IDs via `--list-models`); Antigravity IDE live
+  checks confirmed always-on rules, SessionStart `injectSteps`, `run_command` PreToolUse deny,
+  explicit `tools:` reload on subagents, and sandbox `.git/` read-only + network isolation — still
+  open: hook crash/timeout behaviour, App/CLI acceptance of IDE `tools:` names, deny under
+  eager/auto/Turbo, `allow` not loosening review, SessionStart for subagents, global
+  `glob`/`model_decision` auto-firing inside `invoke_subagent`, `Orchestrator` mode `inherit`.
 - The user checks `.substitute` mappings keyed on `plugins/...` paths (now `adapters/claude/...`).
 - Older open items: check the 96x80 crab live in the desktop app; confirm the user's messages
   arrive with origin `composer`/`sdk` (change-scope trust renewal); keep `hooks/pricing.ts` current.
 
 ## Gotchas
+- Antigravity IDE: omitting `tools:` in `~/.gemini/config/agents/*.md` restricts custom agents to
+  6 baseline read-only/misc tools (`read_file`, `search_web`, `generate_image`, `send_message`,
+  `schedule`, `manage_task`), and IDE uses `read_file`/`write_file`/`edit_file` (not
+  `view_file`/`write_to_file`/`replace_file_content`). After `./install.sh antigravity`, allow a
+  moment for the IDE's file watcher to reload updated agent files.
+- Antigravity sandbox (`commandExecutionPolicy: sandbox`): mounts `.git/` and
+  `~/.local/share/uv/tools` read-only and blocks outbound SSH/network. Run `uv --offline` with
+  `UV_TOOL_DIR=/tmp/uv-tools` in sandbox; `git add`/`commit`/`push` require `BypassSandbox: true`
+  (Antigravity itself prompts on `BypassSandbox: true`, even though `antigravity_guard.py` returns
+  `allow` for `ai/` commits and pushes).
 - `docker` in WSL is Docker Desktop's Windows binary; user approved its use.
 - ESP: PlatformIO via uv; boards reach WSL via usbipd-win; `esp-board` unlocks device commands.
 - `/mnt/` access is denied (guard + settings deny rules); research and QA stay docs/temp-dir only.
