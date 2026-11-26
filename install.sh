@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# Install agentic-config for one tool: claude | kiro | antigravity.
+# Install or update agentic-config for one tool.
 # Idempotent: a rerun is an update. Copies (never symlinks), fills install-time
 # tokens, prunes stale platform-std files, never touches settings/permissions/MCP.
 set -eu
 
 usage() {
   cat >&2 <<'EOF'
-usage: install.sh claude|kiro|antigravity
+usage: install.sh claude|kiro|antigravity|codex
   claude       add/update the agentic-config marketplace, install/update its plugins
   kiro         copy adapters/kiro/generated into ${KIRO_HOME:-$HOME/.kiro}
   antigravity  copy adapters/antigravity/generated into ${AGY_HOME:-$HOME/.gemini/config}
+  codex        install/update shared guidance in ${CODEX_HOME:-$HOME/.codex}
 EOF
   exit 2
 }
@@ -22,13 +23,17 @@ die() {
 [ $# -eq 1 ] || usage
 cmd=$1
 case $cmd in
-  claude | kiro | antigravity) ;;
+  claude | kiro | antigravity | codex) ;;
   *) usage ;;
 esac
 
 command -v python3 >/dev/null 2>&1 || die "python3 is required"
 
 repo=$(cd "$(dirname "$0")" && pwd -P)
+
+if [ "$cmd" = codex ]; then
+  exec python3 -I "$repo/scripts/manage_install.py" install codex "$repo"
+fi
 
 # Refuse paths that could break JSON, shell or token filling.
 check_path() {
@@ -68,7 +73,7 @@ install_claude() {
 # Python does the copy/fill/prune: install_tree MODE SRC DST REPO KIRO_HOME AGY_HOME
 install_tree() {
   python3 -I - "$@" <<'PY'
-import hashlib
+import fcntl
 import json
 import os
 import shutil
@@ -135,7 +140,6 @@ if unknown:
     sys.exit("install.sh: unexpected entries in %s: %s" % (src, ", ".join(sorted(unknown))))
 
 expected = {}  # relative path -> filled bytes
-modes = {}
 for entry in order:
     base = os.path.join(src, entry)
     if os.path.isfile(base):
@@ -155,6 +159,9 @@ for entry in order:
         with open(full, "rb") as f:
             expected[rel] = (fill(rel, f.read()), os.stat(full).st_mode)
 
+os.makedirs(dst, exist_ok=True)
+profile_fd = os.open(dst, os.O_RDONLY | os.O_DIRECTORY)
+fcntl.flock(profile_fd, fcntl.LOCK_EX)
 wrote = same = pruned = 0
 blocked = None
 for entry in order:
@@ -215,6 +222,7 @@ if os.path.isdir(scripts):
             if os.path.isdir(p) and not os.path.islink(p) and not os.listdir(p):
                 os.rmdir(p)
 
+os.close(profile_fd)
 print("%s: %d written, %d unchanged, %d pruned (%s)" % (mode, wrote, same, pruned, dst))
 if blocked is not None:
     sys.stderr.write(

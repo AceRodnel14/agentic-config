@@ -112,7 +112,10 @@
     ["platform-std:", "platform-std-"],
     ["${user_config.context_repo_path}", "{{CONTEXT_REPO}}"]
   ],
-  "append": {"core": "adapters/kiro/extra/steering/platform-std-kiro.md"},
+  "append": {
+    "core": "adapters/kiro/extra/steering/platform-std-kiro.md",
+    "browser": "adapters/kiro/extra/steering/browser-kiro.md"
+  },
   "copy": [
     ["core/scripts/guard_rules.py", "platform-std/scripts/guard_rules.py"],
     ["core/scripts/context.py", "platform-std/scripts/context.py"],

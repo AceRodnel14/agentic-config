@@ -136,11 +136,19 @@ def context_repo(tmp_path: Path) -> Path:
 def test_session_start_prints_saved_context(tmp_path: Path, context_repo: Path) -> None:
     project = tmp_path / "myproj"
     project.mkdir()
-    (context_repo / "context/myproj.md").write_text("# myproj\nhello context\n", encoding="utf-8")
+    note = context_repo / "context/myproj.md"
+    note.write_text(
+        "# myproj\n## Purpose\nhello context\n## How to build, test, run\npytest\n"
+        "## Conventions\nstay in scope\n## Current work\nfull history\n",
+        encoding="utf-8",
+    )
     result = run(SESSION, json.dumps({"cwd": str(project)}), "--context-repo", str(context_repo))
     assert result.returncode == 0
     assert "Saved project context" in result.stdout
     assert "hello context" in result.stdout
+    assert "pytest" in result.stdout and "stay in scope" in result.stdout
+    assert "full history" not in result.stdout
+    assert str(note) in result.stdout
 
 
 def test_session_start_prefers_origin_main(tmp_path: Path, context_repo: Path) -> None:

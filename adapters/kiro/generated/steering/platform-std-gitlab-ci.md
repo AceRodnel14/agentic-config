@@ -38,6 +38,8 @@ stages: [validate, build, sync, cleanup]
   shellcheck, yamllint, kubeconform (infra), OpenTofu fmt/validate, gitleaks, Claude
   plugin validate. Knobs: `RUFF_FORMAT`, `GO_PREPARE`, `HADOLINT_THRESHOLD`,
   `KUBECONFORM_IGNORE`. Make code pass them locally before pushing.
+- If the repo lacks the applicable lint template, recommend it and say what would
+  fail today. Ask before adding the template.
 - Local CI lint: every app repo has an executable `manual_cicd_lint.sh` at its root (from
   `templates/app/`). It runs the lint/test jobs `templates/app.yml` includes, plus
   `docker build --check` and `docker compose config`, each in a throwaway container with the

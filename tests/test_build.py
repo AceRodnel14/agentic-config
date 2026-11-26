@@ -32,6 +32,7 @@ def work(tmp_path: Path) -> Path:
     """A scratch repo root holding core/ and the adapters' hand-written inputs (not generated trees)."""
     root = tmp_path / "repo"
     shutil.copytree(ROOT / "core", root / "core")
+    shutil.copy(ROOT / "AGENTS.md", root / "AGENTS.md")
     for mapping in (ROOT / "adapters").glob("*/mapping.json"):
         target = root / "adapters" / mapping.parent.name
         target.mkdir(parents=True)
@@ -61,6 +62,25 @@ def test_output_is_clean_text(tool: str, tmp_path: Path) -> None:
         assert b"\r" not in data, name
         assert data.endswith(b"\n"), name
         data.decode("utf-8")
+
+
+@pytest.mark.parametrize("tool", TOOLS)
+def test_orchestrator_points_to_shared_workflow_without_inlining_it(tool: str, work: Path) -> None:
+    with (work / "AGENTS.md").open("a", encoding="utf-8") as handle:
+        handle.write("\nUse the task's acceptance checks.\n")
+    out = work / "out"
+    result = build("--tool", tool, "--out", str(out), root=work)
+    assert result.returncode == 0, result.stderr
+    name = "orchestrator" if tool == "claude" else "platform-std-orchestrator"
+    role = (out / "agents" / f"{name}.md").read_text(encoding="utf-8")
+    mapping = json.loads((work / "adapters" / tool / "mapping.json").read_text(encoding="utf-8"))
+    standards = mapping["standards"]
+    workflow = (out / standards["dest"].replace("{name}", "workflow")).read_text(encoding="utf-8")
+    assert (work / "AGENTS.md").read_text(encoding="utf-8") in workflow
+    assert "Use the task's acceptance checks." not in role
+    role_ref = mapping["roles"].get("ref", standards["ref"])
+    assert role_ref.replace("{name}", "workflow") in role
+    assert f"\nmodel: {mapping['roles']['models']['sonnet']}\n" in role
 
 
 def test_check_passes_on_committed_trees() -> None:

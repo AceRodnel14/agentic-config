@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """SessionStart hook for platform-std (Antigravity entry).
 
-Prints {"injectSteps": [{"systemMessage": {"systemMessage": <saved context>}}]} for the project in the
+Prints {"injectSteps": [{"systemMessage": {"systemMessage": <context summary>}}]} for the project in the
 session's first workspace path (context/<repo>.md of the context repo: origin/main first, then its working
 tree), or {"injectSteps": []} when there is nothing to add or anything goes wrong. Always exits 0.
 
@@ -14,7 +14,7 @@ import os
 import sys
 from pathlib import Path
 
-from context import repo_root, saved_context
+from context import repo_root, session_context
 
 
 def injected_text() -> str:
@@ -29,8 +29,7 @@ def injected_text() -> str:
     workspaces = event.get("workspacePaths")
     cwd = workspaces[0] if isinstance(workspaces, list) and workspaces and isinstance(workspaces[0], str) else ""
     project = repo_root(cwd or os.getcwd())
-    context = saved_context(Path(os.path.expanduser(args.context_repo)), project.name)
-    return f"# Saved project context ({context[0]})\n\n{context[1]}" if context else ""
+    return session_context(Path(os.path.expanduser(args.context_repo)), project.name)
 
 
 def main() -> None:

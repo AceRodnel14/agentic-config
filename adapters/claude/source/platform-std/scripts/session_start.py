@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from context import git, repo_root, saved_context
+from context import git, repo_root, session_context
 
 
 def esp_reminder(root: Path, plugin_root: str) -> str:
@@ -117,10 +117,9 @@ def main() -> int:
     if context_repo:
         repo = Path(os.path.expanduser(context_repo))
         warning = stale_warning(repo)
-        context = saved_context(repo, project.name)
+        context = session_context(repo, project.name)
         if context:
-            parts.append(f"\n# Saved project context ({context[0]})\n")
-            parts.append(context[1])
+            parts.append(context)
         else:
             parts.append(
                 f"\nNo saved project context yet; a context checkpoint will add context/{project.name}.md "

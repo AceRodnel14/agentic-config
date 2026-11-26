@@ -2,12 +2,15 @@
 _Last checkpoint: 2026-11-25_
 
 ## Purpose
-The user's shared standards, agent team and project context for several AI coding tools:
-Claude Code (plugin marketplace `agentic-config`), Kiro CLI v3 and Google Antigravity
+The user's shared workflow, standards and project context for Codex, Claude Code
+(plugin marketplace `agentic-config`), Kiro CLI v3 and Google Antigravity
 (experimental). Also holds `context/` (flattened per-repo context loaded into new sessions)
 and `research/` (rnd notes).
 
 ## Stack and layout
+- Root `AGENTS.md` defines the shared workflow. `CLAUDE.md` imports it. The builder
+  publishes a workflow reference for installed orchestrators to use on a handoff
+  when the consuming repo lacks its own workflow.
 - Since 1.0.0 (MR !65): one tool-agnostic source in `core/`, generated per tool by `build.py`.
   - `core/standards/*.md` (`core.md`, `apps.md`, `frontend.md`, ...), `core/roles/*.md`
     (orchestrator, reviewer, rnd, qa, backend, frontend, infra, rea; front matter name,
@@ -37,6 +40,10 @@ and `research/` (rnd notes).
   `{{KIRO_HOME}}`/`{{AGY_HOME}}`/`{{CONTEXT_REPO}}`, writes only changes, prunes stale
   `platform-std-*`, never edits tool settings/permissions/MCP; stops on a foreign Antigravity
   `hooks.json`. `claude` mode runs marketplace add/update and plugin install/updates.
+- `install.sh codex` updates a managed section in the active instructions file under
+  `CODEX_HOME` (default `~/.codex`). `uninstall.sh <tool>` removes the user installation
+  for any of the four tools. The Codex section and Antigravity's named hooks can be
+  removed while retaining unrelated instructions or hooks.
 - `templates/`: consuming-repo `settings.json`, `user-settings.wsl.json`, and app starters
   copied in this order: `app/` (Go), `app-web/` (React UI), then optional `app-accounts/`,
   `app-accounts-web/`, `app-backup-all/`. Overlays ship no go.mod; apps.md lists the `go get` lines.
@@ -44,10 +51,10 @@ and `research/` (rnd notes).
 - `.claude/skills/release/`: versioning + MR workflow for this repo.
 
 ## How to build, test, run
-- After any change under `core/` or `adapters/`: `python3 build.py`, commit the generated
+- After changing `AGENTS.md` or files under `core/` or `adapters/`: `python3 build.py`, commit the generated
   trees with it; `python3 build.py --check` (also run by `tests/test_build.py`).
 - Tests: `uv run --with pytest pytest tests` (375 at 1.0.3; run twice), stdlib only.
-  Lint: `uvx ruff check .`, `uvx ruff format --check .`, `shellcheck install.sh`.
+  Lint: `uvx ruff check .`, `uvx ruff format --check .`, `shellcheck install.sh uninstall.sh`.
 - `claude plugin validate .`; mods: `claude plugin test adapters/claude/<mod>`
   (agent-watch 7, change-scope 30, burn-meter 7, chime 7).
 - Install into a temp home for checks: `HOME=<tmp> KIRO_HOME=<tmp>/.kiro bash install.sh kiro`
@@ -77,23 +84,23 @@ marketplaces: `marketplace update` + `plugin update` per plugin. Kiro/Antigravit
 - Plugin `version` = repo version on release (platform-std's in `adapters/claude/source/`).
 - Context MRs: one save = one MR (`ai/context-<repo>`), from a worktree in the scratchpad,
   no CHANGELOG, no version bump.
-- Team flow: orchestrator plans; reviewer briefs, reviews and finalises MRs; orchestrator does
-  ownerless work (core text, README, CHANGELOG, notes, skills). Large changes land as reviewable
-  steps (1.0.0: move, build with Claude output identical, Kiro, Antigravity).
-- Agent models: backend, frontend, infra, qa, rnd on Sonnet; orchestrator, reviewer, rea on Opus
+- Main session implements and verifies routine work. A requested handoff goes to one
+  bounded executor by default. The main session reviews and integrates its result.
+- Agent models: orchestrator, backend, frontend, infra, qa, rnd on Sonnet; reviewer and rea on Opus
   (Kiro `claude-opus-5.5`/`claude-sonnet-5.5`, unverified; Antigravity all 8 on `inherit` so
   subagents follow the active session model across Claude 5.5 and manual Gemini 4 Neon switches —
   `agy 1.5.16` accepts only `inherit`/`pro`/`flash`/`flash_lite` in `agents/*.md`).
 - README credit line: `_Developed with assistance from AI (<model> in <tool>)._`, entries added.
-- QA: functional check by default; regression test only on the user's yes (asked after each MR push).
+- Delegated QA checks changed behavior. Full regression testing is available on request.
 
 ## Decisions and rationale
 - Monorepo over separate per-tool repos: one MR updates every tool, one version (1.0.0).
 - Standards are injected at session start (Claude SessionStart hook; Kiro steering + hook
-  stdout; Antigravity always-on rule + `injectSteps`). The saved context on `origin/main` is the
-  official source and wins over local agent memory.
-- No tool instruction files in any repo (`CLAUDE.md`, `GEMINI.md`, `AGENTS.md`,
-  `.kiro/steering/`, `.agents/`): context lives in `context/<repo>.md`.
+  stdout; Antigravity always-on rule + `injectSteps`). Hooks load the project context
+  summary and a pointer to the full note. The saved context on `origin/main` takes
+  precedence over local agent memory.
+- Repository instructions can live in `AGENTS.md`. Saved project facts live in
+  `context/<repo>.md`.
 - Guard blocks when one of its own rules crashes, in every tool (user decision, 1.0.0).
 - Stale-plugin warning: directory marketplaces warn only when the clone is behind `origin/main`.
 - Context checkpoint, esp-board and the mods stay Claude-only. Kiro/Antigravity installs never

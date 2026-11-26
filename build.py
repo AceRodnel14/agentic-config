@@ -172,6 +172,8 @@ def build_tool(root: Path, tool: str) -> tuple[Path, dict[str, tuple[bytes, int]
 
     core = root / "core"
     core_standards = {p.stem: p for p in sorted((core / "standards").glob("*.md"))}
+    # Publish the shared workflow as an on-demand reference for legacy projects.
+    core_standards["workflow"] = root / "AGENTS.md"
     core_roles = {p.stem: p for p in sorted((core / "roles").glob("*.md"))}
     for table, names, label in (
         (standards.get("front_matter", {}), core_standards, "standards"),

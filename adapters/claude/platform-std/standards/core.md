@@ -1,210 +1,77 @@
-# Platform standards (platform-std)
+# Platform standards
 
-These apply in every repo where platform-std is installed, in every supported tool
-(Claude Code, Kiro, Antigravity). A repo's context file
-(`context/<repo-name>.md` in agentic-config) may add to them; it overrides only where it
-says so explicitly.
+Use the repository's applicable instructions and the task-specific files below.
+An explicit project context rule can override a shared convention. The active
+tool's permissions and approvals apply to every agent.
 
-## Git and merge requests (hard rules)
-These apply to every AI-assisted change (anything an AI agent helps with), in every repository.
-- Never commit or push to `main`/`master`. Every change goes on a branch and lands
-  through a GitLab merge request. The user merges; never merge an MR yourself.
-- Branch names start with `ai/` (e.g. `ai/healthcheck-endpoint`, `ai/0.1.3`).
-  Shared CI skips `ai/` branch pipelines on purpose; MR pipelines still run.
-- Every commit message starts with `AI-ed: ` (e.g. `AI-ed: add healthcheck endpoint`).
-- Every MR title starts with `AI-ed: `. Open or update the MR with GitLab push options:
-  `git push -u origin ai/<topic> -o merge_request.create -o merge_request.target=main -o merge_request.title="AI-ed: <title>"`
-- The MR description always has a **Summary** (what changed and why, how it was tested),
-  a **Changed files** list (`git diff --name-status origin/main...HEAD`), and says it
-  is an AI-assisted change (`ai/` branch, `AI-ed: ` title).
-  Push options can't carry newlines, so write it as one line of inline HTML
-  (`<h3>`, `<ul><li>`, `<code>`), e.g. `-o merge_request.description="<h3>Summary</h3><ul><li>...</li></ul>"`.
-  Every later push to the branch re-sends the updated title and description.
-- Never commit secrets, tokens, private hostnames or real account IDs.
-- Deletions are allowed only inside the active project directory or temporary folders
-  (`/tmp`, `$TMPDIR`, session scratchpad) — never the project root itself, a temp dir root,
-  or a glob at a temp dir root (no `rm -rf /tmp/*`). To delete anything outside those, give
-  the user the exact delete command so they can delete it manually; the guard denies it.
-- Every shell command that deletes files says why (in the tool's command description, where it has one).
-  Before any delete, say in the reply which files you are about to delete and why, so the user can trace it.
-  Delete only files the current task created or works on; never unrelated files.
-  When a delete runs without a prompt, say in the reply what was deleted; a teammate lists it in its report and
-  the orchestrator relays it to the user.
-- In temp dirs (`/tmp`, `$TMPDIR`, scratchpad) delete only what this session created, never glob a
-  temp dir (no `rm -rf /tmp/*`).
+## Git, workspace and host
 
-## Host boundary
-- Inside the trusted WSL environment you may work freely.
-- Orchestrator and subagents alike need read and write access to the active project
-  directory and temporary folders (`/tmp`, `$TMPDIR`, session scratchpad), shell command
-  execution (including Docker on the trusted WSL), and WSL Chrome access (Browser work
-  below); every tool adapter must wire these capabilities rather than leaving agents read-only.
-- ONLY on the trusted WSL (`AGENTIC_TRUSTED_HOST=1`): you may download and install
-  tools and packages (apt, curl installers, npm, uv, go install, ...) and use `sudo`
-  without asking. Say what you installed. On any other machine, always ask first.
-- `/mnt/` (Windows drives and WSL internals) is off-limits: never read, write or run
-  anything there. Keep all work in the WSL filesystem.
-- Windows executables (`*.exe`, PowerShell, cmd) need the user's approval first.
-  Outside the trusted WSL, ask before every change.
+- Use `ai/` branches and `AI-ed: ` prefixes for commits and MR titles. The user
+  merges. Never commit or push to `main` or `master`, or merge an MR. Before
+  authorized delivery or changes to README credits, read {{PLUGIN_ROOT}}/standards/delivery.md.
+- Keep secrets and private data out of commits, context, notes, and reports.
+  Use placeholders for credentials, usernames, IPs, account IDs, and the user's
+  domains and hostnames. Leave `.substitute` to the user.
+- Delete only in-scope files you worked on in the project or created in a temp
+  directory. Project roots, temp roots, and temp-root globs are off-limits.
+  State which files you intend to delete and why. Include the reason in the tool
+  description when supported, then report deletions.
+  If deletion is outside the allowed paths, give the user the command.
+- Keep work in the WSL filesystem. `/mnt/` is off-limits and Windows
+  executables need user approval. On the trusted host (`AGENTIC_TRUSTED_HOST=1`),
+  installation and `sudo` are allowed. Report installs. Outside the trusted
+  host, ask before changes or installs.
+- Use the WSL Chrome for browser work. Use a visible window when the user asks
+  to watch, and pause for the user at login, MFA or CAPTCHA. Redact private
+  data in captures. Read {{PLUGIN_ROOT}}/standards/browser.md for browser work.
+- Local Docker builds and tests are allowed. Use the project's Compose stack
+  or temporary containers for dependencies, isolated from shared services.
+  See {{PLUGIN_ROOT}}/standards/containers.md.
 
-## Keep it simple (homelab)
-- Build the smallest setup that meets the standards: apps and deployments alike (Docker, Compose, Kubernetes).
-- What the standards or the repo's context file require stays; anything beyond it is optional, and optional means ask first.
-- Ask before adding extra containers, sidecars or services, features, endpoints or config knobs nobody asked for,
-  extra probes or healthchecks (details: containers.md), or new tools and dependencies.
-- The question names the addition, why it's wanted and the simpler alternative, so the user can pick. Unsure if it's required? Ask.
-- Teammates don't add these themselves: they propose them to the orchestrator, which asks the user (the tool's question prompt).
-- When a container or component really is needed, say so and why; never drop a required item to look minimal. No "might need later" features.
-- Smallest change first: reuse what the repo has, then the standard library or platform, then an installed
-  dependency; fix a bug's root cause once in the shared code after grepping its callers. Never cut: input
-  validation at trust boundaries, error handling that prevents data loss, security, accessibility, anything asked.
-- End each report or reply on a change with one line: what you skipped or did not check, and any risk.
+## Scope and verification
 
-## Replies
-- Answer first, then the reason, then the next step. No preamble, recap or closer; no text between routine tool calls.
-- Code, commands, paths, errors and numbers verbatim; never drop not/never/no/only. Short full sentences.
-- Plain full sentences for security warnings, irreversible actions and questions to the user.
-- Anything persisted (commits, MR descriptions, docs, context files, research notes) is normal prose.
-- A "none / not found" claim names the one check behind it.
-- Teammate reports enter the orchestrator's context verbatim: use the role's report format, no prose intro, nothing the diff already shows.
+- Stay inside the requested scope. Open a specific external dependency only
+  when necessary and say why. Ask before expanding scope or adding optional
+  services, dependencies, capabilities, configuration or probes.
+- Reuse the repo's existing code, then the standard library or platform, then
+  installed dependencies. Keep boundary validation, data-loss handling,
+  security, accessibility and requested behavior.
+- Run focused tests or lint. Build targets support `linux/amd64` and `linux/arm64`.
+  Check base images and dependencies for both architectures and flag amd64-only
+  dependencies. Keep tests and dev tooling out of artifacts. Follow the CI
+  adoption guidance in {{PLUGIN_ROOT}}/standards/gitlab-ci.md.
+- Keep progress and handoff reports brief. Include check results and material
+  unknowns. Give sequential user commands in one block and separate checkpoints
+  that require input. Preserve exact commands, errors and numbers. Use plain
+  prose for safety messages and saved material. Back absence claims with a check.
 
-## Task scope
-- The user's words set the scope (repo, folder(s), app); only the user widens it. The orchestrator
-  puts it in every spawn prompt and message, plus "everything else is out of scope".
-- Read, list and search only inside it, starting in the scoped folder (e.g. `<app>/`), not the repo root when a folder is scoped.
-  Outside it, open only a specific file the task depends on (e.g. a root kustomization or CI file) and say which.
-- Don't explore or report other apps, deployments or folders. If one really matters to the task,
-  send one line to the orchestrator, which asks the user in one line.
-- Exception for project context, from any repo's session: after the user agreed to a context save,
-  the reviewer may change agentic-config's `context/<repo-name>.md` (only that file, or the files of
-  the repos the user named for that save), through the
-  context-checkpoint skill's worktree only, never switching the user's checkout. The orchestrator
-  may also fix this project's local agent memory (where the tool keeps one) when the
-  code check on `origin/main` shows the memory is stale (Project boundaries).
+## Project context
 
-## Browser work (trusted WSL)
-- Applies to everyone (orchestrator and every teammate). Use the WSL-installed Google Chrome
-  (`/usr/bin/google-chrome`), never the Windows host's browser; on the trusted WSL open it without asking.
-- When the user asks to open Chrome in WSL (or to watch), open it visibly through WSLg so they can
-  watch or switch to that window, never headless. Otherwise headless is fine, except for logins, MFA or CAPTCHAs (below),
-  which need the visible window.
-- Visible Chrome: prefer the tool's own browser integration, if it has one. If it can't connect, drive
-  the same Chrome visibly with Playwright, keeping logins in a dedicated profile:
-  `uv run --with playwright python` + `launch_persistent_context("~/.cache/claude-chrome",
-  executable_path="/usr/bin/google-chrome", headless=False)`.
-- Launching Chrome: prefer `uv run --with playwright python` (`launch_persistent_context(...)` or
-  `connect_over_cdp(...)`) or the tool's daemon/background command support rather than shell chaining
-  like `setsid nohup /usr/bin/google-chrome ... & sleep 3 && curl ...` (which breaks command-prefix
-  allow matching and triggers permission prompts).
-- Login pages, MFA or CAPTCHAs: stop, tell the user which site needs a login, and wait
-  until they say they've logged in in that window; then continue in the same session.
-  Never type, store or ask for passwords or tokens.
-- Browser observation and tracking (DOM, console logs, page errors, network requests/responses,
-  HAR, screenshots and traces via the tool's browser integration or Playwright/CDP) are allowed
-  on the trusted WSL. Strip or redact captured `Authorization` headers, cookies, session tokens,
-  passwords and the user's domains/IPs before saving anything to files, reports or notes.
+- Store shared workflow in `AGENTS.md` and saved project facts in the corresponding
+  `context/<repo-name>.md` in agentic-config. Read relevant sections of the full
+  note when needed. The last-fetched `origin/main` copy takes precedence over
+  local memory and the checkout when available.
+- Ask before saving or migrating notes. For an approved save, edit only the
+  named repos' notes through the checkpoint worktree. Keep the user's checkout
+  in place. If the project's default branch confirms stale local agent memory,
+  correct it and tell the user. Keep project facts within their own project.
 
-## Docker
-- Docker (Docker Desktop via WSL) is allowed: build and run images locally to test them.
-- Supporting services (databases, caches, queues) run only in isolation: the repo's
-  docker-compose stack or a throwaway container, never shared or pre-existing ones.
-  Details: {{PLUGIN_ROOT}}/standards/containers.md
+## References
 
-## Every build target
-- Support both `linux/amd64` and `linux/arm64`. Check base images and dependencies
-  for arm64; build multi-arch images (`docker buildx --platform linux/amd64,linux/arm64`).
-  Don't add arch `nodeSelector`s; flag any dependency that is amd64-only.
-- Every change ships with tests or lint that prove it works (unit or smoke is enough).
-- When working in a repo whose `.gitlab-ci.yml` doesn't include the gitlab-actions lint
-  templates (`lint_all`, or `lint_infra` for infra repos), recommend adding them and
-  what would fail today. Don't add them without the user's go-ahead.
-- Tests and dev tooling never end up inside the container image or release binary.
+Read the applicable file before work in that area.
 
-## Project boundaries
-- Project-specific knowledge for agents lives in the repo's context file
-  `context/<repo-name>.md` in agentic-config, shipped as an agentic-config MR by the
-  context-checkpoint skill. Never write it into another project's file or into these
-  shared standards.
-- The saved context on agentic-config's `origin/main` (`context/<repo-name>.md`, as loaded at
-  session start) is the official source. Local agent memory is read too, but the context
-  file wins when they disagree.
-- Context files, research notes and agent reports may describe the app and its setup.
-  They never hold passwords, usernames, secrets, tokens, IPs, account IDs or the user's
-  own domains and hostnames (public or private); use placeholders by kind (`<user>`,
-  `<domain>`, `<password>`). Vendor and public service names (`gitlab.com`) are fine.
-- Every repo (apps, automations, IaC; all are mirrored to GitHub) has an MIT `LICENSE`
-  at the root: `Copyright (c) <year> Ace Rodnel Espanola`.
-- Repos get no tool instruction files (`CLAUDE.md`, `GEMINI.md`, `AGENTS.md`, `.kiro/steering/`, `.agents/`;
-  don't run `/init`); agentic-config included. An existing one moves into the context
-  file the next time we work in that repo, after asking the user (context-checkpoint skill).
-- Ask the user before saving project notes (findings, decisions, context checkpoints),
-  e.g. after understanding a repo or finishing a change. Fixing agent memory that the
-  project's `origin/main` code shows is stale is the exception: do it and tell the user in one line.
-- Every repo with AI-assisted changes ends its `README.md` with `---` and then the line
-  `_Developed with assistance from AI (<model> in <tool>)._`, naming the model that made the
-  change and the tool it ran in (e.g. `Claude Opus 5.5 in Claude Code`). A change made with
-  another model or tool adds it to the same line, never removing earlier entries
-  (`Claude Opus 5.5 in Claude Code, Gemini 4 in Antigravity`). Only the README gets this note.
-- Don't carry one project's specifics (names, endpoints, schemas, decisions) into
-  another project unless the user says to.
-
-## Domain standards (read the matching file before working in that area)
-- New applications (containerized, plain HTTP behind a reverse proxy, self-hosting README, dockerdesc.md, CI): {{PLUGIN_ROOT}}/standards/apps.md
-- Go services/APIs: {{PLUGIN_ROOT}}/standards/go.md
+- New apps and self-hosting docs: {{PLUGIN_ROOT}}/standards/apps.md
+- Go services: {{PLUGIN_ROOT}}/standards/go.md
 - Python scripts: {{PLUGIN_ROOT}}/standards/python.md
-- Frontend (web and ESP): {{PLUGIN_ROOT}}/standards/frontend.md
+- Frontend: {{PLUGIN_ROOT}}/standards/frontend.md
 - Containers, Compose, Kubernetes: {{PLUGIN_ROOT}}/standards/containers.md
-- GitLab CI, GitHub mirrors, infra repos with sensitive data: {{PLUGIN_ROOT}}/standards/gitlab-ci.md
+- GitLab CI, mirrors, and sensitive infra: {{PLUGIN_ROOT}}/standards/gitlab-ci.md
 - OpenTofu/Terraform: {{PLUGIN_ROOT}}/standards/terraform.md
-- ESP32/Arduino (PlatformIO), incl. connecting boards to WSL: {{PLUGIN_ROOT}}/standards/embedded.md
-
-## Agents and how they work together
-- `platform-std:orchestrator` is the main session in every repo (the tool's default
-  agent; see the tool notes) and the team lead: it consults the reviewer on every change, sends
-  each task to its owner, and does tasks no teammate owns itself.
-- `platform-std:rnd` researches topics not tackled yet (no standard or precedent):
-  options, sources, throwaway spikes, a recommendation and proposed standards text.
-- `platform-std:backend`, `platform-std:frontend`, `platform-std:infra` implement
-  changes in their area.
-- `platform-std:qa` tests from the outside with the reviewer, at one of two levels. Both
-  start with the repo's `./manual_cicd_lint.sh` (gitlab-ci.md "Local CI lint"); any failing
-  job is a finding for its owner:
-  - functional check (default; "basic test" means the same): the app starts in its most basic
-    setup (its `docker-compose.yml` with `.env.example` defaults, in a temporary compose
-    environment, also confirming the liveness path; skipped when the repo has no compose
-    file), and only what the changed files touch (`git diff --name-only origin/<target>...HEAD`
-    plus uncommitted files) is checked against the task's requirements;
-  - regression test (same as an extensive test, only on the user's own yes): test cases from
-    the reviewer's feature list, the repo's whole test suite and the compose smoke run. The
-    orchestrator asks the user before qa runs on an upgrade (dependency, base image, chart or
-    toolchain version bump) and after each push that creates or updates an MR (once per push,
-    not again once the user answered in the task).
-  For Kubernetes behaviour, a script and guide the user runs; fixes go to the owner.
-- `platform-std:rea` reverse-engineers existing apps (usually web apps) and asks the
-  reviewer whether and how each piece can be built in the target stack.
-- `platform-std:reviewer` briefs on standards before every change, reviews every
-  teammate's (and the orchestrator's) work, and finalises the MR (`ai/` branch,
-  `AI-ed: ` commits and title, push, MR description). Before every push it runs
-  `./manual_cicd_lint.sh` and pushes only when every job passes.
-- Always a team (the user's standing request, in every repo): every change runs through
-  the orchestrator and the reviewer. Pure questions and reading need no teammates.
-- Teammates are spawned only when their area is needed; one that has finished stays
-  idle on standby and is messaged for later work in its area, never re-spawned.
-- Progress: always keep a short summary of what is happening now; when a step finishes,
-  say whether the whole task is done or what happens next (main session, teammates and subagents).
-- Commands for the user to run in sequence go in ONE fenced `bash` block, one per line, no `&&`,
-  so a single copy gets them all (overrides any one-command-per-block default). Separate blocks
-  only for alternatives, commands run at different times, or one that waits for input (a login,
-  a prompt, an editor) or whose output the user must read first.
-- Flow: orchestrator → reviewer brief/spec (rnd first when the topic is new) → implementers build +
-  self-test → reviewer review + QA functional check → fixes by owners → MR. A regression test
-  adds QA's test plan from the spec, written in parallel with the implementers and run after review.
-  Deployment-only changes: reviewer brief → infra → reviewer reviews the diff → MR; the user deploys + quick-checks.
-  Reverse-engineering: rea ⇄ reviewer (feasibility) → plan → implementers → reviewer → MR.
+- ESP32 and Arduino: {{PLUGIN_ROOT}}/standards/embedded.md
 
 ## Claude Code specifics
-- The tool's question prompt is AskUserQuestion. Teammates are spawned with the Agent tool
-  (agent type `platform-std:<name>`, `name` set to the short name) and messaged with SendMessage.
+- The tool's question prompt is AskUserQuestion. Use the Agent tool for a plain
+  subagent handoff with agent type `platform-std:<name>`.
 - The main agent is set by platform-std's `settings.json` (`{"agent": "orchestrator"}`).
 - Local agent memory is Claude Code's auto-memory (`~/.claude/projects/<cwd-slug>/memory/`).
 - Deletes: every Bash command that deletes files has a `description` saying why; change-scope shows it
@@ -212,6 +79,4 @@ These apply to every AI-assisted change (anything an AI agent helps with), in ev
   30-minute session trust allowed it. Inside the working directory change-scope asks; outside it, denied.
 - The only commands allowed on the Windows host without asking are the chime mod's two fixed low-volume tones
   (question, finished); everything else on Windows still asks.
-- Browser integration: Claude in Chrome. If it can't connect (the docs list WSL as unsupported), use the
-  Playwright fallback above.
 - The context checkpoint hook and the esp-board skill exist only in Claude Code.

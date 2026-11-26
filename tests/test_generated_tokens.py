@@ -154,7 +154,7 @@ def test_antigravity_agent_front_matter() -> None:
         main = stem == "platform-std-orchestrator"
         assert f"mainAgent: {'true' if main else 'false'}" in head, name
         assert f"subagent: {'false' if main else 'true'}" in head, name
-        if stem in {"platform-std-orchestrator", "platform-std-qa", "platform-std-rea"}:
+        if main:
             assert "invoke_subagent" in tools, name
         else:
             assert "invoke_subagent" not in tools, name

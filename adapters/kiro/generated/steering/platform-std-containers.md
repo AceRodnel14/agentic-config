@@ -23,7 +23,7 @@ New apps start from agentic-config `templates/app/`; app baseline in apps.md.
 
 ## Local development and testing
 - Each app repo has a `docker-compose.yml` for a quick build and run: the app plus only
-  what it actually needs (e.g. its database); any extra service follows core.md "Keep it simple".
+  what it actually needs (e.g. its database). Ask before adding optional services.
   Healthchecks in compose stay commented out (the image's `HEALTHCHECK` still runs).
   `.env.example` documents variables; real `.env` files are git-ignored.
 - Test image builds locally with `docker build` / `docker buildx build`.
@@ -44,13 +44,12 @@ New apps start from agentic-config `templates/app/`; app baseline in apps.md.
   root filesystem where possible). Jobs/CronJobs get no probes.
 - Long-running HTTP workloads: a liveness probe only, `httpGet` on a container port named
   `http` (declare `ports: [{name: http, containerPort: <port>}]`) and a light path
-  (`/healthz`, else `/`; confirmed by QA's compose smoke run) that answers 2xx/3xx without
+  (`/healthz`, else `/`; confirm with a compose smoke run) that answers 2xx/3xx without
   auth or DB/downstream checks. Non-HTTP: `tcpSocket` on the serving port or a cheap `exec`.
   Relaxed timings, e.g. `initialDelaySeconds: 15, periodSeconds: 30, timeoutSeconds: 5, failureThreshold: 3`.
   `readinessProbe` (`/readyz`) and `startupProbe` go under it commented out inline, to
   uncomment when needed (startupProbe for slow boots). Documented app exceptions win.
-- Deployment-only changes (manifests, Helm values, image bumps): no QA plan; the reviewer
-  reviews the diff and the user deploys and runs the quick check, handed over in one block:
+- Deployment-only changes (manifests, Helm values, image bumps): review the diff. The user deploys and runs the quick check, handed over in one block:
   `kubectl rollout status deploy/<app> -n <ns>`, pods Running with 0 restarts after ~60s
   (`kubectl get pods -n <ns> -l app=<app>`), the expected image
   (`kubectl get deploy <app> -n <ns> -o jsonpath='{..image}'`), HTTP 200 on the real URL.

@@ -1,17 +1,19 @@
 # agentic-config
 
-My shared standards, agent team and project context, in one place for several AI coding
-tools: **Claude Code** (a plugin marketplace), **Kiro CLI v3** and **Google Antigravity**
-(experimental). The standards, roles and guard rules are written once in `core/`;
-`build.py` generates each tool's config from them, and `install.sh` installs it.
+My shared workflow, standards and project context for **Codex**, **Claude Code**,
+**Kiro CLI v3** and **Google Antigravity** (experimental). `AGENTS.md` defines the
+workflow. `build.py` combines it with `core/` for the Claude Code, Kiro and Antigravity
+adapters. Use `install.sh` and `uninstall.sh` to manage the user setup for each tool.
 
 ```
-core/                             tool-agnostic source of truth
-  standards/                      core + Go, Python, frontend, containers, GitLab CI, OpenTofu, ESP, apps
+AGENTS.md                         shared workflow for the main session and executors
+CLAUDE.md                         one-line import for Claude Code compatibility
+core/                             shared standards, roles and hook logic
+  standards/                      core and task-specific standards, including browser and MR delivery
   roles/                          orchestrator (main session), reviewer, rnd, qa, rea, backend, frontend, infra
   scripts/                        guard_rules.py (check(Call) -> decision), context.py (saved context)
 build.py                          core/ + adapters/<tool>/mapping.json -> generated trees (committed)
-install.sh                        install.sh claude|kiro|antigravity
+install.sh / uninstall.sh         user setup for claude|kiro|antigravity|codex
 .claude-plugin/marketplace.json   marketplace "agentic-config" (sources under adapters/claude/)
 adapters/claude/
   source/platform-std/            hand-written Claude-only parts: plugin.json, settings.json, hooks, skills,
@@ -46,9 +48,9 @@ In Claude Code (Kiro and Antigravity: see [Other tools](#other-tools-kiro-and-an
 
 | Rule | How |
 | :- | :- |
-| Standards and saved project context in every session | `SessionStart` hook prints `standards/core.md` + `context/<repo>.md` |
+| Core standards and a project context summary at session start | `SessionStart` hook publishes the core, summary, and full-note pointer |
 | Warn when installed agentic-config plugins are behind `origin/main` | `SessionStart` hook shows a warning with the update commands (directory marketplace: when the checkout is behind `origin/main`) |
-| Every session is a team led by the orchestrator; idle teammates stay on standby | plugin `settings.json` (`agent`) + `agents/orchestrator.md` |
+| Main session handles routine work and can delegate on request | plugin `settings.json` (`agent`) + workflow from `AGENTS.md` |
 | No push to main/master, no MR merges, `ai/` branches, `AI-ed: ` commit and MR-title prefix | `PreToolUse` guard denies |
 | No cluster changes from here: kubectl/helm only read, render and lint (apply, create, delete, install, upgrade, `--dry-run=server` denied) | `PreToolUse` guard denies |
 | Infra repos' `.substitute` (real sensitive values) never read or written by Claude | `PreToolUse` guard denies |
@@ -224,43 +226,94 @@ claude plugin update platform-std@agentic-config
 (and `claude plugin update <mod>@agentic-config` for each installed mod), then restart.
 `./install.sh claude` runs the marketplace add or update and the plugin updates for you.
 
+## Codex setup across projects
+
+```bash
+~/agentic-config/install.sh codex
+```
+
+The installer copies the shared workflow into a managed section of your user-wide
+`AGENTS.md` under `${CODEX_HOME:-$HOME/.codex}`. It uses a non-empty
+`AGENTS.override.md` when that is your active user instructions file. Existing
+personal text stays in place. If you previously linked the file directly to this
+checkout's `AGENTS.md`, the installer converts that link to a managed copy.
+
+After pulling updates, run the same command again and start a new Codex session.
+For repos that use platform-std, the installed guidance points to the standards in
+this checkout. Keep each project's own commands and conventions in its `AGENTS.md`.
+[Codex instruction discovery](https://learn.chatgpt.com/docs/agent-configuration/agents-md#how-codex-discovers-guidance).
+
+## Uninstall
+
+Run the command for the tool you want to remove. Each command can be rerun.
+
+- `~/agentic-config/uninstall.sh claude` removes user-scope plugins from the `agentic-config` marketplace
+  and its user-scope registration. Plugin data is kept. If another scope is using
+  its plugins, that scope and its marketplace access are preserved.
+  [Claude plugin management](https://code.claude.com/docs/en/plugins/install#manage-plugins-from-your-shell).
+- `~/agentic-config/uninstall.sh kiro` removes the installed platform-std files and clears the user default
+  agent if it selects `platform-std-orchestrator`. [Kiro settings](https://kiro.dev/docs/cli/reference/settings/).
+- `~/agentic-config/uninstall.sh antigravity` removes the installed platform-std files and its two named
+  entries in `hooks.json`. Other hook entries stay in place. Choose another
+  agent in `/agents` if you selected the removed orchestrator.
+- `~/agentic-config/uninstall.sh codex` removes its managed guidance from either global instructions file
+  and preserves personal text and the rest of the Codex profile.
+
+Use the same profile environment variables you used for installation. Start a new
+session in the affected tool after uninstalling.
+
 ## Use in a consuming repo
 
-1. Copy `templates/settings.json` to `<repo>/.claude/settings.json` and replace
-   `<OWNER>/<REPO>`. Teammates who trust the repo are prompted to add the
-   marketplace and enable `platform-std`.
-2. Don't add a `CLAUDE.md`: the repo's context lives in `context/<repo-name>.md` here,
-   saved through the `context-checkpoint` skill (an existing one is migrated when the repo is next worked on).
+- Copy `AGENTS.md` to the project root or merge its workflow into the project's existing
+  `AGENTS.md`. Add the project's own verification commands and applicable standards
+  paths. Keep saved project facts in `context/<repo-name>.md` here.
+- Codex, Kiro and Antigravity can load the root file directly. For Kiro custom agents,
+  add applicable steering files to the agent's `resources` when they are needed.
+  [Codex instructions](https://learn.chatgpt.com/docs/agent-configuration/agents-md),
+  [Kiro steering](https://kiro.dev/docs/steering/),
+  [Antigravity rules](https://antigravity.google/docs/rules/).
+- For Claude Code, add the line `@AGENTS.md` to a root `CLAUDE.md` for sessions that
+  need the import. To use the Claude plugin, copy `templates/settings.json` to
+  `<repo>/.claude/settings.json` or merge its entries and replace `<OWNER>/<REPO>`.
+  [Claude Code project instructions](https://code.claude.com/docs/en/memory#share-one-file-with-other-coding-tools).
 
 ## How the agents get used
 
-- **Orchestrator as the main session**: platform-std's `settings.json` sets
-  `"agent": "orchestrator"`, so every session in a repo with the plugin enabled runs
-  as `platform-std:orchestrator`, the team lead. It consults the reviewer on every
-  change, sends new topics to rnd, hands each task to its owner (rea, backend,
-  frontend, infra, qa) as a named teammate, and does tasks nobody owns itself. The
-  reviewer reviews everyone's work, the orchestrator's included, and finalises the MR.
-- A user-level `"agent"` in `~/.claude/settings.json` or `claude --agent <name>`
-  overrides the plugin default for a session.
+The main session implements and verifies routine changes. For a handoff, request one
+executor and name its scope. The main session supplies the relevant context, reviews
+the result and integrates it. For example, “Delegate the parser fix to one executor.
+Limit edits to the parser and its tests.”
 
-Teammates form only while `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` is set (both
-settings templates set it); without it the orchestrator's named agents run as plain
-subagents.
+- **Codex** reads the shared workflow from this checkout or its user-wide
+  installation. It can use the built-in `worker` for a requested handoff.
+  Codex applies its own sandbox and approval settings.
+  [Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents).
+- **Claude Code** uses the plugin orchestrator. It defaults to Sonnet for the
+  lighter-model trial. Select Opus for deeper work with `/model` when available.
+  Use plain specialist subagents for a single handoff. To use Agent Teams in a
+  session, enable `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` and ask for teammates.
+  [Claude model configuration](https://code.claude.com/docs/en/model-config).
+- **Kiro and Antigravity** use their installed orchestrator and specialist agents.
+  Kiro's orchestrator defaults to the existing Sonnet mapping. Antigravity follows
+  the selected session model. Codex uses the session's model selection.
 
-Teams need an interactive session (not `claude -p`), cost noticeably more tokens,
-and teammates don't get the agent's `skills` frontmatter. Default display is
-in-process (arrow keys + Enter in the agent panel); `"teammateMode": "tmux"` in
-`~/.claude/settings.json` gives split panes.
+The installed orchestrators follow the repository's `AGENTS.md`. For a requested
+handoff in a repo without shared workflow guidance, they read the installed
+workflow reference generated from this repository's `AGENTS.md`. Browser and MR
+delivery procedures load through the dedicated standards when the task needs them.
 
 ## Project context checkpointing
 
 A `UserPromptSubmit` hook reads the session transcript's latest token usage.
 The first time usage crosses `checkpoint_pct` in a session, you get a notice and
-Claude asks whether to save a checkpoint. It also asks after it has learned how a repo works,
-and when a change is done. If you agree, the orchestrator drafts a flattened summary. The
-reviewer then opens an `ai/context-<repo-name>` MR with `context/<repo-name>.md` in this repo.
-It works from a git worktree on `origin/main`, so your checkout is left alone. The `SessionStart`
-hook loads that file from the last-fetched `origin/main` (no pull needed; falls back to the checkout) into every new session in the repo.
+Claude asks whether to save a checkpoint. If you agree, the main session drafts a
+flattened summary and opens an `ai/context-<repo-name>` MR with `context/<repo-name>.md`
+in this repo, using a worktree based on `origin/main`. The hook skips transcript
+processing after the notice has fired. At startup, Claude Code, Kiro, and
+Antigravity load the note's summary and a pointer to the full note at the last-fetched
+`origin/main`, with the checkout as a fallback. For Codex, reference the applicable
+note from the project's `AGENTS.md` if the project uses saved context.
+See the [context format](context/README.md).
 
 You merge the context MR; it needs no CHANGELOG entry or version bump.
 Run `/platform-std:context-checkpoint` any time to save manually. (Claude Code only.)
@@ -276,8 +329,8 @@ never edits the tool's settings, permissions or MCP files. Rerun it after every 
 | :- | :- | :- | :- |
 | Installed to | plugin marketplace | `~/.kiro` (`KIRO_HOME`) | `~/.gemini/config` (`AGY_HOME`) |
 | Standards | `core.md` at session start | steering (`core` always, others on demand) | rules (`core` always on, others `glob`/`model_decision`) |
-| Saved project context | `SessionStart` hook | `SessionStart` hook stdout | `SessionStart` hook `injectSteps` |
-| Team | orchestrator + teammates that message each other | orchestrator + subagents that report back only | orchestrator (`mainAgent`) + subagents |
+| Saved project context summary | `SessionStart` hook | `SessionStart` hook stdout | `SessionStart` hook `injectSteps` |
+| Delegation | orchestrator + specialist subagents | orchestrator + specialist subagents | orchestrator (`mainAgent`) + specialist subagents |
 | Guard (git/MR rules, `/mnt`, `.substitute`) | `PreToolUse` deny/ask | `PreToolUse` exit 2 (asks become denies) + agent `permissions` deny | `PreToolUse` deny/ask JSON |
 | Context checkpoint, esp-board, mods | yes | no | no |
 
@@ -302,11 +355,11 @@ the agents use `claude-opus-5.5` and `claude-sonnet-5.5`).
 
 Then select `platform-std-orchestrator` in `/agents`. Each generated agent declares
 explicit `tools` (`read_file`, `write_file`, `edit_file`, `run_command`, etc.; plus
-`invoke_subagent` on `orchestrator`, `qa` and `rea`) and `commandExecutionPolicy: eager`
+`invoke_subagent` on `orchestrator`) and `commandExecutionPolicy: eager`
 (so git/MR commands, Docker, `uv` and WSL Chrome via Playwright/CDP run without sandbox
 prompts while `PreToolUse` blocks forbidden actions). If you already have a
 `~/.gemini/config/hooks.json`, install stops and prints the entries to merge by hand.
-It never writes `~/.gemini/GEMINI.md`, `AGENTS.md` or the CLI settings.
+Project guidance comes from the project-root `AGENTS.md`.
 
 Limits, mostly unconfirmed across all surfaces:
 - What Antigravity does when a hook crashes or times out isn't documented; the guard
@@ -332,7 +385,7 @@ Limits, mostly unconfirmed across all surfaces:
 
 ## Develop
 
-After any change under `core/` or `adapters/`, regenerate and commit the generated trees
+After changing `AGENTS.md` or files under `core/` or `adapters/`, regenerate and commit the generated trees
 with it (`tests/test_build.py` fails when they're stale):
 
 ```bash
@@ -342,7 +395,7 @@ claude plugin validate .
 claude --plugin-dir ./adapters/claude/platform-std   # try the plugin without installing
 uv run --with pytest pytest tests
 uvx ruff check . && uvx ruff format --check .
-shellcheck install.sh
+shellcheck install.sh uninstall.sh
 ```
 
 Edit `core/` and `adapters/<tool>/source|scripts|extra|mapping.json`, never the generated
@@ -359,4 +412,4 @@ Rule: no secrets, tokens or real account IDs anywhere in this repo.
 
 ---
 
-_Developed with assistance from AI (Claude Opus 5.5 and Claude Sonnet 5.5 in Claude Code, Gemini 4 in Antigravity)._
+_Developed with assistance from AI (Claude Opus 5.5 and Claude Sonnet 5.5 in Claude Code, Gemini 4 in Antigravity, GPT-6 in Codex)._

@@ -22,7 +22,10 @@
     }
   },
   "rewrites": [],
-  "append": {"core": "adapters/claude/source/platform-std/notes/core-claude.md"},
+  "append": {
+    "core": "adapters/claude/source/platform-std/notes/core-claude.md",
+    "browser": "adapters/claude/source/platform-std/notes/browser-claude.md"
+  },
   "copy": [
     ["adapters/claude/source/platform-std/.claude-plugin", ".claude-plugin"],
     ["adapters/claude/source/platform-std/hooks", "hooks"],

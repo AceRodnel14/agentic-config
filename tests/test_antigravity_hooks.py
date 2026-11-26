@@ -227,12 +227,16 @@ def context_repo(tmp_path: Path) -> Path:
 def test_session_start_injects_saved_context(tmp_path: Path, context_repo: Path) -> None:
     project = tmp_path / "myproj"
     project.mkdir()
-    (context_repo / "context/myproj.md").write_text("# myproj\nhello context\n", encoding="utf-8")
+    (context_repo / "context/myproj.md").write_text(
+        "# myproj\n## Session summary\nhello context\n## Gotchas\nfull history\n", encoding="utf-8"
+    )
     event = json.dumps({"workspacePaths": [str(project)], "conversationId": "c"})
     result = run(SESSION, event, "--context-repo", str(context_repo))
     assert result.returncode == 0
     (step,) = json.loads(result.stdout)["injectSteps"]
-    assert "hello context" in step["systemMessage"]["systemMessage"]
+    text = step["systemMessage"]["systemMessage"]
+    assert "hello context" in text
+    assert "full history" not in text
 
 
 def test_session_start_without_context_injects_nothing(tmp_path: Path, context_repo: Path) -> None:

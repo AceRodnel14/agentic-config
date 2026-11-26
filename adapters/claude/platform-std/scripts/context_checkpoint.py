@@ -43,6 +43,11 @@ def main() -> int:
     event = json.load(sys.stdin)
     if event.get("agent_id"):  # only the main session / team lead checkpoints
         return 0
+    marker_dir = Path(os.environ.get("CLAUDE_PLUGIN_DATA") or "/tmp") / "checkpoints"
+    marker = marker_dir / f"{event.get('session_id', 'unknown')}.done"
+    if marker.exists():
+        return 0
+
     threshold = float(os.environ.get("CLAUDE_PLUGIN_OPTION_CHECKPOINT_PCT") or 40)
     configured = float(os.environ.get("CLAUDE_PLUGIN_OPTION_CONTEXT_WINDOW_TOKENS") or 200000)
     used, peak = context_tokens(Path(event.get("transcript_path", "")))
@@ -50,12 +55,11 @@ def main() -> int:
     if pct < threshold:
         return 0
 
-    marker_dir = Path(os.environ.get("CLAUDE_PLUGIN_DATA") or "/tmp") / "checkpoints"
-    marker = marker_dir / f"{event.get('session_id', 'unknown')}.done"
-    if marker.exists():
-        return 0
     marker_dir.mkdir(parents=True, exist_ok=True)
-    marker.touch()
+    try:
+        marker.touch(exist_ok=False)
+    except FileExistsError:
+        return 0
 
     print(
         json.dumps(

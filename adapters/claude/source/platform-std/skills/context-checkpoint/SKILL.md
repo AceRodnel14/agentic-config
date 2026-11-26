@@ -1,19 +1,18 @@
 ---
-description: Save a flattened snapshot of the current project's context (purpose, architecture, conventions, decisions, current work) to the central agentic-config repo as a GitLab MR, so new sessions start from it. Use only after the user agrees to save it - when asked at the context threshold, after understanding a repo, after finishing a change - or when they ask to save/flatten project context.
+description: Save a flattened snapshot of the current project's context (purpose, architecture, conventions, decisions, current work) to the central agentic-config repo as a GitLab MR, so new sessions start from it. Use only after the user agrees to save it - when offered at the context threshold - or when they ask to save or flatten project context.
 ---
 
-Project context lives in agentic-config, not in the project: `context/<repo-name>.md`,
-loaded at session start. `<repo-name>` is the basename of `git rev-parse --show-toplevel`.
+Project context lives in agentic-config at `context/<repo-name>.md`. SessionStart
+loads its summary and a pointer to the full note. `<repo-name>` is the basename of
+`git rev-parse --show-toplevel`.
 `R` is `${user_config.context_repo_path}` written as an absolute path (expand `~`
 yourself; the guard reads paths literally). If `R` doesn't exist, say so and stop.
 
 ## Who does what
-- The orchestrator (main session) asks the user. Only after a yes for this save (naming the
-  repos when there are several) does it write one draft per repo to
-  `<scratch>/context-<repo-name>.md` and send the reviewer all draft paths and repo names of
-  the save in one message. One save is one MR, however many repos it covers.
-- The reviewer checks the draft (rules below) and ships it with the MR steps.
-- Teammates never start a save on their own.
+The main session writes, checks and ships the draft when the user approves or requests
+the save. Confirm which repos are included if the request covers several. If the user
+requests delegation, pass the repo names and draft paths to the reviewer for the
+public-safety check and authorized MR delivery. One save is one MR.
 
 ## Draft
 Start from the current file, `git -C R show origin/main:context/<repo-name>.md`, and merge:
@@ -24,6 +23,7 @@ Use exactly these sections:
 # <repo-name>
 _Last checkpoint: <YYYY-MM-DD>_
 
+## Session summary
 ## Purpose
 ## Stack and layout        (languages, frameworks, key dirs, entry points)
 ## How to build, test, run  (exact commands)
@@ -35,6 +35,9 @@ _Last checkpoint: <YYYY-MM-DD>_
 ```
 
 Rules:
+- Keep the session summary to roughly 150 words. Include purpose, entry points,
+  verification commands, and critical project constraints. Keep past work and
+  task-specific details in the relevant sections below.
 - agentic-config is mirrored to GitHub, so write as if the file were public:
   - no passwords, usernames, secrets, tokens, IPs or account IDs, and none of the user's
     own domains or hostnames, public or private (vendor names like `gitlab.com` are fine);
@@ -45,18 +48,17 @@ Rules:
 - Facts only, no transcripts. Prefer `path:line` pointers over pasted code.
 - Only the files of the repos the user named for this save (this repo's file by default);
   never read or edit other projects' context files otherwise.
-- If the project has a `CLAUDE.md`, merge its content into the draft (migration, see below).
+- Include legacy project facts only when the user also agrees to migrate them (see below).
 
-## MR steps (reviewer)
+## MR steps
 One save is one branch, one commit and one MR, for one repo or several.
 - One repo: branch `B` = `ai/context-<repo-name>`, worktree `W` = `<scratch>/agentic-config-ctx-<repo-name>`.
 - Several repos: `B` = `ai/context-<YYYY-MM-DD>`, `W` = `<scratch>/agentic-config-ctx-<YYYY-MM-DD>`.
   If that branch exists and is merged, add `-2`, `-3`, ... (never `--force-with-lease` a date branch).
 - `<repos>` below = the repo names of the save, comma-separated, in the order of the save.
 
-The user's checkout of `R` is never switched, stashed or committed to.
-This worktree is the only method (no temp clones), and it is allowed from any repo's session
-(core.md "Task scope" exception). Pushing again to an open `B` updates its MR; re-send the
+Keep the user's checkout of `R` in place. Use the worktree from any repo's session
+for an approved save. Pushing again to an open `B` updates its MR. Re-send the
 title and description on every push (step 6). Write the literal `ai/...` branch name in every
 `worktree add`, `switch` and `push` (no shell variables or loops: the `ai/` guard reads the
 command text), one push per command.
@@ -77,7 +79,7 @@ command text), one push per command.
    for `@`, IPs and domain endings (`.com`, `.net`, `.io`, `.dev`, `.lan`, `.local`), and
    review every hit.
 5. `git -C W commit -m "AI-ed: context <repos>"` (one commit for the whole save).
-6. Push with the push options from core.md:
+6. Push with the push options from the Git and merge request delivery standard:
    `git -C W push -u origin <B> -o merge_request.create -o merge_request.target=main -o merge_request.title="AI-ed: context <repos>" -o merge_request.description="<h3>Summary</h3><ul><li>one bullet per repo...</li><li>public-safety check done</li></ul><h3>Changed files</h3><ul><li><code>M context/<repo-name>.md</code></li>...</ul><p>AI-assisted change (ai/ branch, AI-ed: title).</p>"`,
    with Changed files from `git -C W diff --name-status origin/main...HEAD`.
    Only for a single-repo `B` whose base was `origin/main` while `origin/B` is an old,
@@ -88,11 +90,11 @@ command text), one push per command.
 
 Context MRs get no CHANGELOG entry and no version bump: `context/` isn't a plugin.
 
-## Migrating a project CLAUDE.md
-Projects keep no `CLAUDE.md`: their context lives here. When the project has one, ask the
-user before migrating. Then:
-- merge its content into the draft (context MR above);
-- remove `CLAUDE.md` in the project's own `ai/` MR;
-- give both MR URLs.
+## Migrating legacy project notes
+Keep active workflow and repository instructions in `AGENTS.md` and preserve Claude's
+`@AGENTS.md` import when present. If the user approves migrating legacy project facts
+from a tool instruction file, copy those facts into the draft. Remove migrated text
+from the original file only with approval in the project's own MR, then report both
+MR URLs.
 
 After saving, say in one line that the context MR is open, then continue the user's request.

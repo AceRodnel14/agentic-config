@@ -63,12 +63,6 @@
           "update_focus",
           "update_steps"
         ]
-      },
-      "qa": {
-        "tools+": ["invoke_subagent"]
-      },
-      "rea": {
-        "tools+": ["invoke_subagent"]
       }
     }
   },
@@ -76,7 +70,10 @@
     ["platform-std:", "platform-std-"],
     ["${user_config.context_repo_path}", "{{CONTEXT_REPO}}"]
   ],
-  "append": {"core": "adapters/antigravity/extra/rules/platform-std-antigravity.md"},
+  "append": {
+    "core": "adapters/antigravity/extra/rules/platform-std-antigravity.md",
+    "browser": "adapters/antigravity/extra/rules/browser-antigravity.md"
+  },
   "copy": [
     ["core/scripts/guard_rules.py", "platform-std/scripts/guard_rules.py"],
     ["core/scripts/context.py", "platform-std/scripts/context.py"],

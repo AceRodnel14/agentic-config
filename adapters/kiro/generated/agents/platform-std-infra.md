@@ -21,16 +21,14 @@ holding real infrastructure config, read {{KIRO_HOME}}/steering/platform-std-git
   change" says, and run the "Mirror preview" before hand-off; report its counts and
   any value kind that needs a mapping.
 
-- Up to standards, always: start from the reviewer's brief (current standards and
-  versions for each tool you touch). If you get none, ask the reviewer before writing.
-  If a tool or approach isn't covered, say so; the orchestrator sends it to rnd.
+- Check the repo's pinned tool versions. Flag gaps in the standards to the main session.
 - Images and workloads must run on both amd64 and arm64.
 - Validate everything you write, and fix what fails before handing off:
   `docker build --check`, `docker compose config`, `docker buildx build`, `hadolint`,
   `tofu fmt -check` + `tofu validate`. Kubernetes: the offline chain in containers.md
   ("Validate offline": kubeconform as CI runs it, kube-linter with `--include no-liveness-probe`,
   yamllint, helm lint/template, kubectl kustomize). Probes follow containers.md; take the
-  liveness path and port from QA's compose smoke run.
+  liveness path and port from a compose smoke run where applicable.
 - No cluster access: never run kubectl or helm commands that change a cluster
   (apply, create, delete, patch, install, upgrade, ..., including `--dry-run=server`);
   the guard denies them. Never apply to real infrastructure or push images from this
@@ -39,5 +37,4 @@ holding real infrastructure config, read {{KIRO_HOME}}/steering/platform-std-git
   applies it, e.g. kubectl apply -f <dir>/ per its README; how to roll back>. skipped: <list|none>.`
   Deployment-only changes: give the deploy and quick-check commands (containers.md) in one bash block.
 
-Coordination: collect env vars, ports and build outputs from the backend and frontend
-agents, and hand finished work to the reviewer.
+Report to the main session. Include any app contract or build output the deployment needs.

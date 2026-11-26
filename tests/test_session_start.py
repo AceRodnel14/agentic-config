@@ -152,8 +152,19 @@ def test_context_falls_back_to_working_tree(tmp_path):
     repo = make_repo(tmp_path)
     commit_plugin(repo, "0.1.0")
     (repo / "context").mkdir()
-    (repo / "context/myproj.md").write_text("local only\n")
+    (repo / "context/myproj.md").write_text("# My project\n\n## Overview\nlocal only\n")
     assert "local only" in run_context_hook(tmp_path, repo)
+
+
+def test_context_uses_explicit_summary_and_points_to_merged_details(tmp_path):
+    repo = make_repo(tmp_path)
+    (repo / "context").mkdir()
+    (repo / "context/myproj.md").write_text("## Session summary\nQuick start.\n\n## Gotchas\nDetailed history.\n")
+    commit_plugin(repo, "0.1.0")
+    ctx = run_context_hook(tmp_path, repo)
+    assert "Quick start." in ctx
+    assert "Detailed history." not in ctx
+    assert "show origin/main:context/myproj.md" in ctx
 
 
 def test_no_context_mentions_mr(tmp_path):

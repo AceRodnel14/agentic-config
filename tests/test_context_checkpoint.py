@@ -10,15 +10,18 @@ import pytest
 HOOK = Path(__file__).resolve().parents[1] / "adapters/claude/platform-std/scripts/context_checkpoint.py"
 
 
-def run_hook(tmp_path: Path, sizes: list[int], window: int) -> str:
+def run_hook(tmp_path: Path, sizes: list[int] | None, window: int) -> str:
     transcript = tmp_path / "t.jsonl"
-    transcript.write_text(
-        "\n".join(
-            json.dumps({"type": "assistant", "message": {"usage": {"input_tokens": 2, "cache_read_input_tokens": s}}})
-            for s in sizes
+    if sizes is not None:
+        transcript.write_text(
+            "\n".join(
+                json.dumps(
+                    {"type": "assistant", "message": {"usage": {"input_tokens": 2, "cache_read_input_tokens": s}}}
+                )
+                for s in sizes
+            )
         )
-    )
-    event = {"session_id": f"s{len(sizes)}-{window}", "transcript_path": str(transcript)}
+    event = {"session_id": "session", "transcript_path": str(transcript)}
     env = {
         "PATH": "/usr/bin:/bin",
         "CLAUDE_PLUGIN_DATA": str(tmp_path / "data"),
@@ -48,4 +51,5 @@ def test_checkpoint_notice(tmp_path: Path, sizes: list[int], window: int, expect
 
 def test_notice_only_once_per_session(tmp_path: Path) -> None:
     assert run_hook(tmp_path, [90_000], 200_000)
-    assert run_hook(tmp_path, [90_000], 200_000) == ""
+    (tmp_path / "t.jsonl").write_bytes(b"\xff")
+    assert run_hook(tmp_path, None, 200_000) == ""
