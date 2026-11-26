@@ -83,6 +83,19 @@ def test_allows() -> None:
     assert guard("run_command", {"CommandLine": 'git commit -m "AI-ed: mention .substitute"', "Cwd": "/tmp"}) == {
         "decision": "allow"
     }
+    assert guard(
+        "run_command",
+        {
+            "CommandLine": (
+                "uv run --with playwright python -c '\n"
+                "from playwright.sync_api import sync_playwright\n"
+                "with sync_playwright() as p:\n"
+                '    b = p.chromium.connect_over_cdp("http://127.0.0.1:9222")\n'
+                "'"
+            ),
+            "Cwd": "/tmp",
+        },
+    ) == {"decision": "allow"}
     assert guard("view_file", {"AbsolutePath": "/home/u/repo/main.go"}) == {"decision": "allow"}
     assert guard("read_file", {"Path": "/home/u/repo/main.go"}) == {"decision": "allow"}
     assert guard("write_file", {"Path": "/tmp/notes.md", "Content": "/mnt/c/example\ninfra/.substitute"}) == {

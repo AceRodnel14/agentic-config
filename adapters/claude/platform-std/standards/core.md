@@ -92,6 +92,10 @@ These apply to every AI-assisted change (anything an AI agent helps with), in ev
   the same Chrome visibly with Playwright, keeping logins in a dedicated profile:
   `uv run --with playwright python` + `launch_persistent_context("~/.cache/claude-chrome",
   executable_path="/usr/bin/google-chrome", headless=False)`.
+- Launching Chrome: prefer `uv run --with playwright python` (`launch_persistent_context(...)` or
+  `connect_over_cdp(...)`) or the tool's daemon/background command support rather than shell chaining
+  like `setsid nohup /usr/bin/google-chrome ... & sleep 3 && curl ...` (which breaks command-prefix
+  allow matching and triggers permission prompts).
 - Login pages, MFA or CAPTCHAs: stop, tell the user which site needs a login, and wait
   until they say they've logged in in that window; then continue in the same session.
   Never type, store or ask for passwords or tokens.

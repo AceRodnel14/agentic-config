@@ -7,17 +7,22 @@
   no config changes). Every agent explicitly declares `tools` (`read_file`, `write_file`, `edit_file`,
   `run_command`, `search_web`, `send_message`, `manage_task`, `schedule`; plus `invoke_subagent` on
   `orchestrator`, `qa`, `rea` and team/UI tools on `orchestrator`) and `commandExecutionPolicy: eager` on
-  all 8 agents (so git/MR commands, Docker, `uv`, package/provider downloads and WSL Chrome run without
-  sandbox prompts while `PreToolUse` enforces rules).
+  all 8 agents (auto-executes normal commands while `PreToolUse` enforces rules; if Antigravity's
+  Terminal Sandbox is enabled by the IDE/CLI preset, `BypassSandbox: true` still triggers
+  Antigravity's sandbox-bypass prompt with a 60 s timeout, so set the IDE to **Turbo** or disable
+  Terminal Sandbox / add `unsandboxed(...)` rules on the trusted WSL).
   A subagent starts from its own agent file, so every prompt includes the repo, the scope, the reviewer's
   brief and the file paths. Follow-up work for a teammate goes to the same subagent conversation when the
   tool allows it, otherwise to a new subagent call that carries the previous report.
 - Browser work (WSL Chrome + Playwright/CDP): Antigravity's terminal sandbox unmounts `/opt` (breaking
   `/usr/bin/google-chrome`), hides WSLg sockets and blocks `unshare`, and IDE `/browser` is
-  local-workspace-only. Running all 8 agents with `commandExecutionPolicy: eager` lets Playwright +
-  `/usr/bin/google-chrome` (headless or visible via WSLg with `~/.cache/claude-chrome`) launch and track
-  DOM, console and network events directly while `PreToolUse` guards `/mnt/`, `.substitute` (including
-  `file://` URLs on browser/MCP tools), git and cluster rules.
+  local-workspace-only. On the trusted WSL (IDE **Turbo** / Terminal Sandbox off or `unsandboxed(...)`
+  rules), `uv run --with playwright python` (`launch_persistent_context(...)` or
+  `connect_over_cdp(...)`) and `run_command` with `IsDaemon: true` launch and drive
+  `/usr/bin/google-chrome` (headless or visible via WSLg with `~/.cache/claude-chrome`) and track
+  DOM, console and network events directly without `setsid nohup ... & sleep ... && curl ...`
+  (which breaks command-prefix allow matching and triggers prompts), while `PreToolUse` guards `/mnt/`,
+  `.substitute` (including `file://` URLs on browser/MCP tools), git and cluster rules.
 - The tool's question prompt: `ask_question` for `platform-std-orchestrator` (or plain chat for yes/no
   questions); subagents report questions to the orchestrator or ask in chat and wait for the answer.
 - Domain standards use `trigger: glob` (`go`, `python`, `terraform` with comma-separated `globs`) or

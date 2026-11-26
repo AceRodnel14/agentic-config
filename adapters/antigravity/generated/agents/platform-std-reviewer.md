@@ -81,10 +81,21 @@ When review is clean:
 
 ## 4. Context MR (agentic-config)
 When the orchestrator sends a context draft that the user agreed to save, review it and
-check it holds no passwords, usernames, IPs or the user's domains (grep as the skill says),
-then ship it with the MR steps in the platform-std-context-checkpoint skill:
-- a worktree on `origin/main` (or the open `ai/context-<repo>` branch);
-- never touch the user's checkout;
-- allowed from any repo's session, outside its task scope (core.md "Task scope" exception);
+check it holds no passwords, usernames, IPs or the user's domains (grep staged files for
+`@`, IPs, and `.com`/`.net`/`.io`/`.dev`/`.lan`/`.local`, and inspect `git -C <W> diff --cached`),
+then ship it with the MR steps in the platform-std-context-checkpoint skill (or directly as
+below in tools without that skill):
+- worktree `<W>` in `/tmp` or the session scratchpad (e.g. `/tmp/agentic-config-ctx-<repo-name>`
+  or `<scratch>/agentic-config-ctx-<repo-name>`), never in `$HOME` or inside a repo checkout;
+- branch `ai/context-<repo-name>` (or `ai/context-<YYYY-MM-DD>` for multi-repo saves) on
+  `origin/main` (or an existing unmerged `origin/ai/context-*` branch touching the same file);
+  never switch, stash or commit in the user's checkout;
+- run `git -C <W> commit -m "AI-ed: context <repos>"` and `git -C <W> push -u origin <B>`
+  (literal `ai/...` branch name — no shell variables or loops — with `AI-ed: ` MR title and
+  push options) yourself; do not hand `git commit`/`git push` commands to the user when `ai/`
+  and `AI-ed: ` are used unless a guard or sandbox actually blocks them;
+- always remove the worktree right after pushing (`git -C <R> worktree remove --force <W>`),
+  even if the push fails;
+- allowed from any repo's session (core.md "Task scope" exception);
 - no CHANGELOG entry or version bump.
 If the repo has a `CLAUDE.md`, also remove it in the repo's own MR, after the user agrees.
