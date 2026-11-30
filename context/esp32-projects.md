@@ -1,5 +1,5 @@
 # esp32-projects
-_Last checkpoint: 2026-11-24_
+_Last checkpoint: 2026-11-27_
 
 ## Purpose
 ESP32 / Arduino firmware projects, one PlatformIO project per folder. Four board families:
@@ -14,10 +14,16 @@ ESP32 / Arduino firmware projects, one PlatformIO project per folder. Four board
   dongle with a PIN-protected LAN web app (modes: anti-idle, password sender, macros, string sender,
   on-page keyboard, touchpad).
 - Guition JC3248W535 (ESP32-S3 R8, 8 MB octal PSRAM, 16 MB quad flash, native USB only, AXS15231B
-  320x480 QSPI display + AXS15231B touch, I2S amp, NO reachable BOOT/RESET button): `esp32-deck-3.5/`,
-  a portrait deck: 5-zone clock (PH/UTC/ET/AU/JP) with alarm, Photo 1/2, stopwatch, countdown timer,
-  USB HID touchpad and macro keys; Wi-Fi setup hotspot, internet only for time. Board facts:
-  agentic-config `research/esp32s3-jc3248w535-axs15231b-board.md`.
+  320x480 QSPI display + AXS15231B touch, I2S amp, NO reachable BOOT/RESET button):
+  - `esp32-deck-3.5/`: portrait deck (5-zone clock PH/UTC/ET/AU/JP with alarm, Photo 1/2, stopwatch,
+    countdown timer, USB HID touchpad and macro keys; Wi-Fi setup hotspot, internet only for time).
+  - `esp32-deck-3.5-display/`: display-only variant (no HID, 3 photos, dual HTTP MJPEG/snapshot
+    livestream, centisecond stopwatch, live CPU/RAM in Idle box).
+  - `esp32-deck-3.5-hid/`: pure USB HID variant (keyboard+mouse only in prod, no MSC/storage, no BLE;
+    5-zone clock PH/UTC/ET/AU/IND with no alarm/audio, 1 photo, touchpad with Left/Right buttons +
+    2-finger drag, 9 sequential macros, 17-key numpad with Bksp, Passman v3 password typer uploaded
+    via temporary QR SoftAP; Wi-Fi only for time sync & Passman upload).
+  Board facts: agentic-config `research/esp32s3-jc3248w535-axs15231b-board.md`.
 
 ## Stack and layout
 - PlatformIO, Arduino on espressif32@8.0.0 (core 3.3.12 / IDF 5.5), LovyanGFX 1.2.36,
@@ -44,14 +50,20 @@ ESP32 / Arduino firmware projects, one PlatformIO project per folder. Four board
   `wifiqr`, `hidlogic` (macros + mouse map), `layout`, `deck`, `ui`, `chrono`; `web/setup.html`;
   `tools/build_prebuild.py`, `media_prebuild.py`, `convert_media.py`, `check_usb_symbols.py`,
   `tools/tests/test_deck35_*.py`.
+- esp32-deck-3.5-hid: same JC3248W535 stack (no audio/alarm/chrono), plus `src/prefs.*`, `pm_storage.*`,
+  `upload_portal.*`; libs `clockcore` (IND +5:30 instead of JP), `hidlogic` (+ `numpad`, `padsplit`),
+  `keymap`, `store` (Passman v3 JSON -> LittleFS `/store.bin`, ArduinoJson 7.4.3), `touchlogic`
+  (`kInvalidLiftSamples = 3` phantom-touch fix from `esp32-deck-3.5-display`); `web/setup.html` +
+  `web/upload.html`; variant `variants/jc3248w535hid/pins_arduino.h`; `tools/tests/test_deck35hid_*.py`.
 
 ## How to build, test, run
 From a project folder:
 - `pio test -e native`; `pio test -e preview` (screens to PPM in `preview/`, git-ignored).
 - `pio check -e native --skip-packages --severity=high --severity=medium --severity=low --fail-on-defect=high --fail-on-defect=medium`
 - esp32-deck `pio run -e es3c28p`; passman `pio run -e cyd`; lcd-dongle `-e lcd147-dev` / `-e lcd147-prod`;
-  esp32-deck-3.5 `-e jc3248-dev` (HID + CDC log, default) / `-e jc3248-prod` (HID only; post-build
-  symbol check). `./manual_cicd_lint.sh` and `uv run --with pytest pytest` from the repo root before every push.
+  esp32-deck-3.5 and esp32-deck-3.5-hid `-e jc3248-dev` (HID + CDC log, default) / `-e jc3248-prod`
+  (HID only; post-build symbol check). `./manual_cicd_lint.sh` and `uv run --with pytest pytest` from
+  the repo root before every push.
 - lcd-dongle page preview: `python3 -m http.server 8000` in `web/`, open `app.html?mock=1`.
 - Serial 115200 via pyserial from `~/.platformio/penv/bin/python`. Board from WSL: platform-std:esp-board
   skill (usbipd); use `/dev/serial/by-id/...` paths. esptool: `~/.platformio/packages/tool-esptool/esptool`
@@ -112,8 +124,22 @@ Bare metal, flashed over USB. No server side. ES3C28P battery: 1-cell LiPo, MX1.
   random 12-char password per build, creds survive reflash; USB badge on Touchpad/Macros; Arduino_GFX
   only to flush a LovyanGFX sprite (LovyanGFX has no AXS15231B panel), full-frame flushes (~50 ms);
   USB identity 303a:7D35 "esp32-projects"/"ESP32 Deck 3.5" (private PID, collision caveat in README).
+- esp32-deck-3.5-hid (user decisions): 180-deg rotated native portrait (`kDisplayRotation = 0`,
+  `kTouchFlipX/Y = false`); 6 tabs (Clock with PH/UTC/ET/AU/IND +5:30 and no alarm/audio, 1 Photo,
+  Touchpad with Left/Right buttons + 2-finger drag, 9 sequential 100 ms macros, 17-key external numpad
+  with `Bksp` top-left instead of Num Lock, Passman v3 typer); only Clock and Photo can be Idle (5-min
+  inactivity timeout on all tabs releases HID and switches to Idle); live CPU/RAM in Idle box; 95% for
+  5 min health restart; Wi-Fi creds, idle choice, and Passman `/store.bin` survive reflashes/reboots,
+  erased by 2-finger 10 s factory reset on non-Touchpad tabs; Passman types characters individually at
+  human pace (`30 ms` hold + `55 ms` gap = `85 ms` <= 100 ms/char); AP `ESP_DECK35H_<YYMMDD>`; separate
+  USB PIDs `303a:7D36` (`jc3248-dev`, HID+CDC) and `303a:7D37` (`jc3248-prod`, pure HID only).
 
 ## Current work
+- esp32-deck-3.5-display: MR !8 merged into `main` (`ae0bf33`).
+- esp32-deck-3.5-hid: MR !9 (`ai/esp32-deck-3.5-hid`) open. All local checks pass (130 native tests,
+  14 preview PPMs, `pio check`, `jc3248-dev` & `jc3248-prod` with `check_usb_symbols: OK`, 94 pytest,
+  `./manual_cicd_lint.sh`). Flashed on JC3248W535; applied 180-deg orientation flip, touchpad I2C
+  glitch/debounce/2-finger-drag/scroll fixes, and distinct dev/prod USB PIDs (`0x7D36`/`0x7D37`).
 - lcd-dongle: MR !5 (Wi-Fi base + USB HID web app) is merged; prod build not yet flashed. MR !7
   (`ai/lcd-dongle-link-watchdog`): link watchdog + Discord notice, open; review clean, qa functional
   check passed; compile/native-tested only. Next: the user flashes it and runs README check 12 (silent
@@ -157,5 +183,15 @@ Bare metal, flashed over USB. No server side. ES3C28P battery: 1-cell LiPo, MX1.
   the 2nd point drops out up to ~1.5 s with unstable ids (debounce, match by position); I2S BCLK 42 /
   LRCK 2 / DOUT 41; the first flash from built-in USB-JTAG to a TinyUSB build breaks the usbipd bind
   (one admin `usbipd bind --busid <id>`), later reflashes and update mode kept it.
+- JC3248W535 USB HID dev->prod switching on Windows: reusing the same VID/PID for HID+CDC (dev) and
+  HID-only (prod) causes Windows to cache the old composite descriptor so `tud_mounted()` is true
+  (green USB badge) while Windows drops HID reports. Give dev and prod distinct PIDs (e.g. `0x7D36` /
+  `0x7D37`). Also always flash via the ROM port (`usb-Espressif_USB_JTAG_serial_debug_unit_*`), not the
+  running app's CDC port.
+- AXS15231B touchpad: transient `!s.valid` I2C errors must NOT feed `count=0` (causes cursor stutter
+  and ghost double-taps); avoid 50 ms full-frame display flushes during touch; use 40 ms lift debounce
+  + tap cooldown, keep held Left/Right buttons latched during 2-finger dropout grace even before 2
+  simultaneous points are reported, and translate virtual 2-finger points by smooth survivor delta in
+  `FrameFilter` so 2-finger scroll continues through 2->1 dropouts.
 - `pkill -f`/`pgrep -f` patterns can match and kill the calling shell: kill by PID.
 - Waveshare's demo says BOOT is GPIO9; the schematic (and the board) say GPIO0.

@@ -1,20 +1,22 @@
 # passman
-_Last checkpoint: 2026-11-18_
+_Last checkpoint: 2026-11-27_
 
 ## Purpose
 Small self-hosted password manager (replacing Nextcloud Passwords): nested folders, click-to-copy,
-passphrase generator, password health shields, custom fields, JSON / AES-zip backup and restore,
-per-account appearance (light/dark/auto + accent hue). Restore takes a picked or drag-and-dropped
-`.json` / `.zip` backup (`web/src/pages/Backup.svelte`; other files show an error, a file dropped
-elsewhere on the page is ignored). Installable as an app (PWA) from 1.1.0. Never contacts the internet at runtime.
+passphrase generator, password health shields, custom fields, read-only password sharing (from 1.2.0),
+JSON / AES-zip backup and restore, per-account appearance (light/dark/auto + accent hue). Restore takes
+a picked or drag-and-dropped `.json` / `.zip` backup (`web/src/pages/Backup.svelte`; other files show
+an error, a file dropped elsewhere on the page is ignored). Installable as an app (PWA) from 1.1.0.
+Never contacts the internet at runtime.
 
 ## Stack and layout
 - Go 1.26 (flat `package main` at the root: `main.go`, `server.go`, `db.go`, `auth.go`, `vault.go`,
-  `backup.go`, `export.go`, `admin.go`, `theme.go`, `crypto.go`, `resetcli.go`, `ipallow.go`, ...),
-  pgx v5, golang.org/x/crypto, yeka/zip.
-- Svelte 5 + Vite UI in `web/` (built into `web/dist`, embedded). Theme: `web/src/lib/themeVars.js`
-  (`DEFAULT_HUE` 201, `fitWhite`/`fitOn` contrast fitting), `web/src/app.css` defaults kept in sync
-  by `web/scripts/check-theme.mjs`; `web/public/theme-init.js` sets the theme before first paint.
+  `share.go`, `match.go`, `backup.go`, `export.go`, `admin.go`, `theme.go`, `crypto.go`, `resetcli.go`,
+  `ipallow.go`, ...), pgx v5, golang.org/x/crypto, yeka/zip.
+- Svelte 5 + Vite UI in `web/` (built into `web/dist`, embedded; sharing dialog in
+  `web/src/components/ShareDialog.svelte`). Theme: `web/src/lib/themeVars.js` (`DEFAULT_HUE` 201,
+  `fitWhite`/`fitOn` contrast fitting), `web/src/app.css` defaults kept in sync by
+  `web/scripts/check-theme.mjs`; `web/public/theme-init.js` sets the theme before first paint.
 - PWA (1.1.0): `web/public/manifest.json` + `icon-192.png`, `icon-512.png` (transparent),
   `icon-maskable-512.png`, `apple-touch-icon.png` (white bg); head tags in `web/index.html`.
 - Postgres 18 (`postgres:18.6-alpine3.24` in compose); tables created at startup.
@@ -66,13 +68,35 @@ apps.md; CI = gitlab-actions `templates/app.yml` (smoke run on from 1.0.0).
   Static theme colours (light `#f1f6f9`, dark `#0f161a`), not following the in-app toggle or hue.
   Icons generated once from `favicon.svg` with `rsvg-convert`/`magick -strip`, committed; no npm
   PWA plugin.
+- 1.2.0 read-only password sharing:
+  - Per-user X25519 sharing keypairs (`users.share_pub`, `users.share_priv` sealed with user DEK),
+    created at signup and lazily on next login for pre-1.2.0 accounts (users must log in once
+    before receiving shares).
+  - Unshared passwords stay encrypted with the owner's DEK (`passwords.wrapped_key` NULL). Shared
+    passwords use a per-item key `IK` wrapped under the owner's DEK on `passwords` and wrapped to
+    each recipient's `share_pub` (`shareSeal`/`shareOpen`, domain-separated from escrow) in
+    `password_shares`. Owner updates re-encrypt the single `passwords.data` row under `IK`;
+    revoking a recipient rotates `IK` (or reverts to owner DEK if no recipients remain); deleting
+    the owner password cascades to `password_shares`.
+  - Recipients get pure read-only links (`PUT /api/passwords/{id}` returns 403). New shares start
+    `placed = false` and are lazily placed into a root-level `"Shared with me"` folder (auto-created
+    if missing) on the recipient's next vault load. Recipients can move shared items (requiring login
+    password via `reauth`, same as owned items), favourite them, or remove their link. Sharing
+    requires the owner's login password (`reauth`); revoking is one click.
+  - Backwards compatibility: `/api/sites` and `/api/fill/{id}` include shared passwords with
+    unchanged JSON shapes (`chrome-extensions/passman` works as-is). Exports (`/api/backup`,
+    `/api/export`, `/api/backup-all`) materialize shared entries with latest values plus an optional
+    `"shared": {"owner","sourceId"}` extension ignored by external v3 JSON tools (`esp32-deck-3.5-hid`
+    and `lcd-dongle-hid-web` whitelist keys via `ArduinoJson` `passwordFilter()`). Restoring a
+    recipient's backup preserves active links and skips missing shares with a grouped `reshare`
+    notice asking the original owner(s) to reshare.
 
 ## Current work
-- MR !6 (`ai/1.1.0`, commit `787b6b2`): minor release 1.1.0, installable app (manifest, icons, head
-  tags, README "Install as an app", CHANGELOG, dockerdesc). Reviewer: no findings; qa functional
-  check passed (Chromium installability errors none, login, CSP unchanged). Not tried on real
-  iOS/macOS/Android devices. After merge: tag `v1.1` / `v1.1.0`.
-- 1.0.0 (MR !5) is merged to main; tags `v1.0` / `v1.0.0` not pushed yet (remote has `v0.1`, `v0.2`).
+- MR !7 (`ai/1.2.0`, commit `7fa9418`): minor release 1.2.0, read-only password sharing (`share.go`,
+  `share_test.go`, `ShareDialog.svelte`, vault/backup/match/UI updates). Verified with
+  `./manual_cicd_lint.sh` (all jobs pass), `GOARCH=arm64` build, and a 13-step live Postgres 18
+  Docker Compose E2E test + interactive Docker demo. After merge: tag `v1.2` / `v1.2.0`.
+- 1.1.0 (MR !6) and 1.0.0 (MR !5) are merged to main; tags `v1.0` / `v1.1` not pushed yet (remote has `v0.1`, `v0.2`).
 - Open (not planned): npm audit advisories in dev-only tooling (eslint/minimatch, deepmerge);
   if the DB drops while the page is in use, later actions show an error until reload.
 
