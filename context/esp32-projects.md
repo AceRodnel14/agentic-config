@@ -1,11 +1,13 @@
 # esp32-projects
-_Last checkpoint: 2026-11-27_
+_Last checkpoint: 2026-11-30_
 
 ## Purpose
 ESP32 / Arduino firmware projects, one PlatformIO project per folder. Four board families:
 - ES3C28P ESP32-S3 2.8" touch display (16 MB flash, OPI PSRAM, ES8311 codec): `esp32-deck/`
-  (clock with daily alarm, MJPEG cameras, GIF, solid colour, BLE touchpad, icon tabs),
-  `world-clock/`, `mjpeg-viewer/`, `touchpad/`.
+  (6-tab landscape deck: 4-zone clock with daily alarm, `HH:MM:SS.cc` stopwatch, countdown timer with
+  same bell/beep alarm pattern, GIF 1/2 from `gif.gif` and `gif1.gif`, solid colour, top-left 5 s
+  update mode; Wi-Fi only for time sync, no cameras or BLE touchpad), `world-clock/`, `mjpeg-viewer/`,
+  `touchpad/`.
 - CYD2USB (ESP32-2432S028R, classic ESP32-D0WD-V3, 4 MB flash, no PSRAM, ST7789 320x240, XPT2046
   touch, CH340): `passman-phystool-hid/`, a hardware password typer (passman v3 JSON uploaded over a
   Wi-Fi QR hotspot, typed as a BLE HID keyboard).
@@ -15,14 +17,14 @@ ESP32 / Arduino firmware projects, one PlatformIO project per folder. Four board
   on-page keyboard, touchpad).
 - Guition JC3248W535 (ESP32-S3 R8, 8 MB octal PSRAM, 16 MB quad flash, native USB only, AXS15231B
   320x480 QSPI display + AXS15231B touch, I2S amp, NO reachable BOOT/RESET button):
-  - `esp32-deck-3.5/`: portrait deck (5-zone clock PH/UTC/ET/AU/JP with alarm, Photo 1/2, stopwatch,
-    countdown timer, USB HID touchpad and macro keys; Wi-Fi setup hotspot, internet only for time).
-  - `esp32-deck-3.5-display/`: display-only variant (no HID, 3 photos, dual HTTP MJPEG/snapshot
-    livestream, centisecond stopwatch, live CPU/RAM in Idle box).
-  - `esp32-deck-3.5-hid/`: pure USB HID variant (keyboard+mouse only in prod, no MSC/storage, no BLE;
-    5-zone clock PH/UTC/ET/AU/IND with no alarm/audio, 1 photo, touchpad with Left/Right buttons +
-    2-finger drag, 9 sequential macros, 17-key numpad with Bksp, Passman v3 password typer uploaded
-    via temporary QR SoftAP; Wi-Fi only for time sync & Passman upload).
+  - `esp32-deck-3.5/`: portrait deck (5-zone clock + alarm, Photo 1/2, stopwatch, timer, USB HID
+    touchpad and macro keys; Wi-Fi setup hotspot).
+  - `esp32-deck-3.5-display/`: display-only deck (no HID; 5-zone clock + alarm, `HH:MM:SS.cc`
+    stopwatch, timer, Photo 1/2/3, split-screen dual MJPEG/snapshot livestream, two-finger 10 s
+    Restart / Reset / Cancel choice screen; `jc3248-prod` disables USB-Serial/JTAG pads).
+  - `esp32-deck-3.5-hid/`: pure USB HID deck (8 tabs: Clock PH/UTC/ET/AU/IND, Photo, Touchpad with
+    Left/Right buttons, Macro 1 4x3, Macro 2 3x3 with Ctrl+wheel zoom & `yes` typer, Macro 3 4x3,
+    Numpad 4x5, Passman LittleFS password typer).
   Board facts: agentic-config `research/esp32s3-jc3248w535-axs15231b-board.md`.
 
 ## Stack and layout
@@ -32,9 +34,11 @@ ESP32 / Arduino firmware projects, one PlatformIO project per folder. Four board
 - Each project: `platformio.ini`, `src/` (glue), `include/`, `lib/` (pure, tested logic), `test/`.
   `initial_setup/` holds the WSL + PlatformIO setup and the ES3C28P reference. Libs are copied per
   project (no shared lib folder).
-- esp32-deck: `src/main.cpp`, `net_time.*`, `https_time.*`, `radio.*`, `audio.*`, `config.h`
-  (`cfg::`), `store.*`, `flashlog.*`, `rtc_state.*`; libs `clockcore`, `tone`, `eventlog`, `layout`,
-  `deck`, `ui`. world-clock has its own copy of `lib/clockcore`.
+- esp32-deck: `src/main.cpp`, `net_time.*`, `https_time.*`, `radio.*` (Wi-Fi only), `audio.*`,
+  `ft6336.*`, `config.h` (`cfg::`), `store.*`, `flashlog.*`, `rtc_state.*`; libs `clockcore`, `chrono`,
+  `tone`, `eventlog`, `shape`, `touchlogic`, `layout`, `deck`, `ui`; `tools/convert_media.py` converts
+  both `media/gif.gif` -> `media_gen_anim.h` and `media/gif1.gif` -> `media_gen_anim2.h`. world-clock
+  has its own copy of `lib/clockcore`.
 - passman: `src/portal.*`, `storage.*`, `ble_kbd.*`, `ui.*`; libs `store`, `keymap`, `wifiqr`,
   `bootmode`, `bondpolicy`, `ui`; `tools/build_prebuild.py` -> `include/build_gen.h`.
 - lcd-dongle-hid-web: `src/main.cpp`, `net.*` (STA retry, mDNS, gateway-ping link watchdog),
@@ -135,11 +139,17 @@ Bare metal, flashed over USB. No server side. ES3C28P battery: 1-cell LiPo, MX1.
   USB PIDs `303a:7D36` (`jc3248-dev`, HID+CDC) and `303a:7D37` (`jc3248-prod`, pure HID only).
 
 ## Current work
-- esp32-deck-3.5-display: MR !8 merged into `main` (`ae0bf33`).
-- esp32-deck-3.5-hid: MR !9 (`ai/esp32-deck-3.5-hid`) open. All local checks pass (130 native tests,
-  14 preview PPMs, `pio check`, `jc3248-dev` & `jc3248-prod` with `check_usb_symbols: OK`, 94 pytest,
-  `./manual_cicd_lint.sh`). Flashed on JC3248W535; applied 180-deg orientation flip, touchpad I2C
-  glitch/debounce/2-finger-drag/scroll fixes, and distinct dev/prod USB PIDs (`0x7D36`/`0x7D37`).
+- `ai/deck-updates` (MR !10, open):
+  - `esp32-deck-3.5-display`: two-finger 10 s hold now opens a Restart / Reset / Cancel choice screen
+    (warm `ESP.restart()` vs Wi-Fi+stream wipe).
+  - `esp32-deck-3.5-hid`: 8-tab bar with Macro 1 (4x3, 12 keys), Macro 2 (3x3, Zoom Out/yes/Zoom In
+    with `StepKind::MouseWheel` + Backspace/Enter/arrows), Macro 3 (4x3, 12 keys), two-line wrapping
+    for long labels.
+  - `esp32-deck`: 6-tab bar (Clock, Stopwatch, Timer with same bell/beep alarm pattern, GIF 1/2 from
+    `gif.gif`/`gif1.gif`, Color), top-left 5 s Update mode (`RESTART_BOOTLOADER`); IP cameras and BLE
+    touchpad removed (`NimBLE-Arduino` dropped).
+  - Verified locally with `./manual_cicd_lint.sh`, pytest (95 passed), native/preview tests, and local
+    firmware builds for all three projects; awaiting board verification and user merge.
 - lcd-dongle: MR !5 (Wi-Fi base + USB HID web app) is merged; prod build not yet flashed. MR !7
   (`ai/lcd-dongle-link-watchdog`): link watchdog + Discord notice, open; review clean, qa functional
   check passed; compile/native-tested only. Next: the user flashes it and runs README check 12 (silent
@@ -181,17 +191,9 @@ Bare metal, flashed over USB. No server side. ES3C28P battery: 1-cell LiPo, MX1.
 - JC3248W535: the AXS15231B panel has no usable hardware rotation (portrait upright = software rotation
   2; touch x' = 319-x, y' = 479-y); partial window writes are unproven; touch reports max 2 points and
   the 2nd point drops out up to ~1.5 s with unstable ids (debounce, match by position); I2S BCLK 42 /
-  LRCK 2 / DOUT 41; the first flash from built-in USB-JTAG to a TinyUSB build breaks the usbipd bind
-  (one admin `usbipd bind --busid <id>`), later reflashes and update mode kept it.
-- JC3248W535 USB HID dev->prod switching on Windows: reusing the same VID/PID for HID+CDC (dev) and
-  HID-only (prod) causes Windows to cache the old composite descriptor so `tud_mounted()` is true
-  (green USB badge) while Windows drops HID reports. Give dev and prod distinct PIDs (e.g. `0x7D36` /
-  `0x7D37`). Also always flash via the ROM port (`usb-Espressif_USB_JTAG_serial_debug_unit_*`), not the
-  running app's CDC port.
-- AXS15231B touchpad: transient `!s.valid` I2C errors must NOT feed `count=0` (causes cursor stutter
-  and ghost double-taps); avoid 50 ms full-frame display flushes during touch; use 40 ms lift debounce
-  + tap cooldown, keep held Left/Right buttons latched during 2-finger dropout grace even before 2
-  simultaneous points are reported, and translate virtual 2-finger points by smooth survivor delta in
-  `FrameFilter` so 2-finger scroll continues through 2->1 dropouts.
+  LRCK 2 / DOUT 41 (standalone amp has no GPIO enable/reset pin: if it latches while battery-powered,
+  `ESP.restart()` or USB unplug alone will not power-cycle the amp — disconnecting the battery resets it);
+  the first flash from built-in USB-JTAG to a TinyUSB build breaks the usbipd bind (one admin
+  `usbipd bind --busid <id>`), later reflashes and update mode kept it.
 - `pkill -f`/`pgrep -f` patterns can match and kill the calling shell: kill by PID.
 - Waveshare's demo says BOOT is GPIO9; the schematic (and the board) say GPIO0.
