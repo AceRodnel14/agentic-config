@@ -15,6 +15,38 @@ These apply to every AI-assisted change (anything an AI agent helps with), in ev
   (`<h3>`, `<ul><li>`, `<code>`), e.g. `-o merge_request.description="<h3>Summary</h3><ul><li>...</li></ul>"`.
   Every later push to the branch re-sends the updated title and description.
 
+## Versioning and changelog
+Applies whenever prompted to push to GitLab and create or update a merge request, in
+every repository (except context-only MRs in `agentic-config`, which use `ai/context-*`
+and skip versioning and changelog updates).
+- **SemVer (`X.Y.Z`) bump rules:**
+  - Determine the current released version from the highest `## X.Y.Z` heading in
+    `origin/main:CHANGELOG.md` (else the repo's version manifest/file or latest git tag;
+    if none exists, start from `0.1.0`).
+  - **Patch (`X.Y.(Z+1)`):** default for bug fixes, tweaks, refactors, docs, or
+    maintenance changes.
+  - **Minor (`X.(Y+1).0`):** when the MR introduces new features or capabilities.
+  - **Major (`(X+1).0.0`):** only when the user explicitly requests a major version
+    update or upgrade.
+  - When pushing additional commits to an already-open unmerged MR, keep that MR's
+    version (promoting patch to minor if new features were added) and update its
+    existing `CHANGELOG.md` entry rather than bumping again.
+- **Changelog (`CHANGELOG.md`):**
+  - Maintain one `## <version> - <YYYY-MM-DD>` section at the top of the root
+    `CHANGELOG.md` per MR.
+  - Write concise, non-technical (user-facing) bullet points describing what changed
+    for the user, avoiding internal code symbols or implementation trivia.
+  - Keep the MR title (e.g. `AI-ed: <version> <summary>`) and MR Summary aligned with
+    the changelog entry.
+- **Version metadata:**
+  - Sync any existing version metadata that tracks the repo version (e.g.
+    `plugin.json`, `manifest.json`, `package.json`, `pyproject.toml`,
+    `Dockerfile` `ARG VERSION`, `main.go` `var version`).
+  - In multi-project repositories whose sub-projects have their own manifests (such as
+    Chrome extension `manifest.json` files), maintain the repo-level version in the root
+    `CHANGELOG.md` (naming the affected sub-project in each bullet) and also bump the
+    changed sub-project's manifest version where applicable.
+
 ## Before pushing
 Run the repository's `./manual_cicd_lint.sh` where present and fix any failures.
 See {{PLUGIN_ROOT}}/standards/gitlab-ci.md for the local CI procedure and sensitive data rules.

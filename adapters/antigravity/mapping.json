@@ -22,6 +22,10 @@
         "trigger": "model_decision",
         "description": "Dockerfiles, docker-compose, multi-arch images, Kubernetes manifests, Helm, Kustomize, or Proxmox LXC"
       },
+      "delivery": {
+        "trigger": "model_decision",
+        "description": "Pushing branches to GitLab, bumping versions, updating CHANGELOG.md, creating or updating merge requests, or editing README credits"
+      },
       "frontend": {
         "trigger": "model_decision",
         "description": "React, TypeScript, and Vite UIs or plain HTML, CSS, and JS UIs for ESP devices"

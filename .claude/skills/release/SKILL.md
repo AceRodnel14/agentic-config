@@ -9,17 +9,17 @@ MRs through the platform-std:context-checkpoint skill, with no CHANGELOG entry o
 1. `git fetch origin --prune`.
 2. Released version = the highest `## X.Y.Z` heading in `git show origin/main:CHANGELOG.md`.
    If main has no CHANGELOG yet, treat `0.1.0` as released.
-3. Candidate = released version with the patch number + 1.
+3. Choose the bump per `core/standards/delivery.md`:
+   - **Patch** (`X.Y.(Z+1)`): default for bug fixes, tweaks, refactors, docs, or maintenance.
+   - **Minor** (`X.(Y+1).0`): when the MR adds new features or capabilities.
+   - **Major** (`(X+1).0.0`): only when the user explicitly requests a major version update/upgrade.
 4. If `origin/ai/<candidate>` (or the older `origin/wip/<candidate>`) exists:
    - already merged into main (`git merge-base --is-ancestor origin/<that branch> origin/main`,
      or main's CHANGELOG already has `## <candidate>`): bump the patch again and repeat;
-   - not merged: reuse that branch and version (add to its open MR).
-5. If the change is large (new plugin, breaking change to agents/hooks/settings, renamed
-   things consumers depend on), ask the user whether it should be a minor or major
-   bump (e.g. `0.2.0` or `1.0.0`) before going on.
+   - not merged: reuse that branch and version (promoting patch to minor if new features were added, and updating its open MR).
 
 ## Record it
-- `CHANGELOG.md`: add or extend `## <version> - <YYYY-MM-DD>` at the top with one line per change.
+- `CHANGELOG.md`: add or extend `## <version> - <YYYY-MM-DD>` at the top with concise, non-technical bullets per MR.
 - Set `version` in every changed plugin's `.claude-plugin/plugin.json` to `<version>`
   (installed copies from a git-sourced marketplace only update when it changes). For
   platform-std that is `adapters/claude/source/platform-std/.claude-plugin/plugin.json`
@@ -47,5 +47,5 @@ MRs through the platform-std:context-checkpoint skill, with no CHANGELOG entry o
   - Claude Code, git-sourced marketplace: `claude plugin marketplace update agentic-config`, then
     `claude plugin update <plugin>@agentic-config` per plugin whose version changed (none changed:
     say so, omit those lines); then restart.
-  - Kiro or Antigravity installed: `<repo>/install.sh kiro` / `<repo>/install.sh antigravity`.
+  - Kiro, Antigravity, or Codex installed: `<repo>/install.sh kiro`, `<repo>/install.sh antigravity`, `<repo>/install.sh codex`.
   `<repo>` is this checkout. The user runs them after merging; never run them yourself.

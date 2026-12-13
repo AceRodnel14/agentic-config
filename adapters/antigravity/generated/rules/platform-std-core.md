@@ -11,8 +11,11 @@ tool's permissions and approvals apply to every agent.
 ## Git, workspace and host
 
 - Use `ai/` branches and `AI-ed: ` prefixes for commits and MR titles. The user
-  merges. Never commit or push to `main` or `master`, or merge an MR. Before
-  authorized delivery or changes to README credits, read {{AGY_HOME}}/rules/platform-std-delivery.md.
+  merges. Never commit or push to `main` or `master`, or merge an MR. When prompted
+  to push to GitLab and create or update an MR, bump the version (patch by default,
+  minor for new features, major only when the user explicitly requests it) and add a
+  non-technical entry to `CHANGELOG.md` (except context-only MRs). Before authorized
+  delivery or changes to README credits, read {{AGY_HOME}}/rules/platform-std-delivery.md.
 - Keep secrets and private data out of commits, context, notes, and reports.
   Use placeholders for credentials, usernames, IPs, account IDs, and the user's
   domains and hostnames. Leave `.substitute` to the user.

@@ -26,7 +26,7 @@ Report findings to the main session. Leave edits and any QA follow-up to the mai
 
 ## Finalise the merge request
 Proceed only when assigned delivery and review is clean. Follow
-${CLAUDE_PLUGIN_ROOT}/standards/delivery.md for the CI gate, Git workflow and README credit.
+${CLAUDE_PLUGIN_ROOT}/standards/delivery.md for the CI gate, versioning, `CHANGELOG.md`, Git workflow and README credit.
 - In infra repos mirrored to GitHub, list every new sensitive value (by kind, not by
   value) that needs a `.substitute` mapping or an ignored path, and ask the user to add
   the mapping. Never read or write `.substitute` yourself (gitlab-ci.md).

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 - 2026-12-13
+- Added universal SemVer versioning rules across Claude Code, Kiro, Antigravity, and Codex whenever pushing to GitLab and creating or updating a merge request: patch bump by default, minor bump for new features, and major bump only when explicitly requested by the user (context-only MRs excluded).
+- Added a requirement to maintain a per-MR, non-technical `CHANGELOG.md` entry in every repository and keep existing version metadata files in sync.
+- Updated Antigravity's delivery rule trigger and Codex's installer instructions so all tools load the versioning and changelog rules consistently.
+
+## 1.1.0 - 2026-11-26
+- Added OpenAI Codex installation and update support (`install.sh codex`) alongside a shared `AGENTS.md` agent workflow.
+- Added `uninstall.sh` to cleanly remove `agentic-config` installations for Claude Code, Kiro, Antigravity, and Codex without disturbing personal settings.
+- Standardized adapter configurations across all tools and organized browser and GitLab delivery guidelines into dedicated reference documents (MR !78).
+
 ## 1.0.4 - 2026-11-26
 - `core/standards/core.md` ("Browser work (trusted WSL)"): advise driving Chrome via `uv run --with playwright python` (`launch_persistent_context(...)` or `connect_over_cdp(...)`) or the tool's daemon/background command support instead of shell chaining like `setsid nohup /usr/bin/google-chrome ... & sleep 3 && curl ...`.
 - `adapters/antigravity/extra/rules/platform-std-antigravity.md`: clarify that `commandExecutionPolicy: eager` does not suppress `BypassSandbox: true` prompts when Antigravity's Terminal Sandbox is active (set IDE **Turbo** or disable Terminal Sandbox / add `unsandboxed(...)` rules on the trusted WSL), and recommend `uv run --with playwright python` or `run_command` with `IsDaemon: true` over `setsid nohup ... & sleep ... && curl ...`.

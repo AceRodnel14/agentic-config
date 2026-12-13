@@ -117,8 +117,9 @@ def manage_codex(action: str, repo: Path) -> None:
             override, normal = (target / name for name in CODEX_FILES)
             active = override if override.is_file() and override.read_bytes().strip() else normal
             reference = (
-                f"For projects that use platform-std, read applicable standards in `{repo / 'core/standards'}/`. "
-                "Resolve `{{STANDARDS}}` references against that directory."
+                f"For projects that use platform-std, apply `{repo / 'core/standards/core.md'}` and read applicable "
+                f"standards in `{repo / 'core/standards'}/` (including `delivery.md` for GitLab MRs, versioning, and "
+                "`CHANGELOG.md`). Resolve `{{STANDARDS}}` references against that directory."
             )
             workflow = source.read_bytes().rstrip(b"\n") + b"\n\n" + reference.encode()
             if any(marker in workflow for marker in (BEGIN, BEGIN_AFTER_NEWLINE, END)):
