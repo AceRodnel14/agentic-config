@@ -1,5 +1,13 @@
 # esp32-projects
-_Last checkpoint: 2026-11-30_
+_Last checkpoint: 2026-12-15_
+
+## Session summary
+
+Collection of PlatformIO firmware projects for ESP32 boards and USB/BLE devices. Each board
+or feature variant has its own folder and platformio.ini. Use the selected project’s board
+definitions, build its relevant environments, and run ./manual_cicd_lint.sh for applicable
+shared checks. Treat flashing hardware and diagnosing its physical behavior as separate from
+a successful build.
 
 ## Purpose
 ESP32 / Arduino firmware projects, one PlatformIO project per folder. Four board families:
@@ -139,37 +147,10 @@ Bare metal, flashed over USB. No server side. ES3C28P battery: 1-cell LiPo, MX1.
   USB PIDs `303a:7D36` (`jc3248-dev`, HID+CDC) and `303a:7D37` (`jc3248-prod`, pure HID only).
 
 ## Current work
-- `ai/deck-updates` (MR !10, open):
-  - `esp32-deck-3.5-display`: two-finger 10 s hold now opens a Restart / Reset / Cancel choice screen
-    (warm `ESP.restart()` vs Wi-Fi+stream wipe).
-  - `esp32-deck-3.5-hid`: 8-tab bar with Macro 1 (4x3, 12 keys), Macro 2 (3x3, Zoom Out/yes/Zoom In
-    with `StepKind::MouseWheel` + Backspace/Enter/arrows), Macro 3 (4x3, 12 keys), two-line wrapping
-    for long labels.
-  - `esp32-deck`: 6-tab bar (Clock, Stopwatch, Timer with same bell/beep alarm pattern, GIF 1/2 from
-    `gif.gif`/`gif1.gif`, Color), top-left 5 s Update mode (`RESTART_BOOTLOADER`); IP cameras and BLE
-    touchpad removed (`NimBLE-Arduino` dropped).
-  - Verified locally with `./manual_cicd_lint.sh`, pytest (95 passed), native/preview tests, and local
-    firmware builds for all three projects; awaiting board verification and user merge.
-- lcd-dongle: MR !5 (Wi-Fi base + USB HID web app) is merged; prod build not yet flashed. MR !7
-  (`ai/lcd-dongle-link-watchdog`): link watchdog + Discord notice, open; review clean, qa functional
-  check passed; compile/native-tested only. Next: the user flashes it and runs README check 12 (silent
-  dead link). Companion agentic-config MR !73 holds the research note; !7's description doesn't link
-  !73 yet (token lacked MR edit scope).
-- esp32-deck-3.5 on `ai/esp32-deck-3.5`: implemented, reviewed (clean after one fix round), qa
-  functional check passed (lint, 203 native tests, previews, both builds, pytest, privacy guard, setup
-  page). MR !6 open; the user merges it only after board testing passes. The DEV build is flashed on the board (verified write, board stays attached to WSL);
-  its flash log shows boot, `audio ready`, saved Wi-Fi creds and a synced clock. The user's checklist
-  results are not reported yet.
-- Still needed (user's board checklist, not yet done): colours/upright, touch accuracy, Wi-Fi setup
-  via QR then the 5 clocks, both photos, stopwatch/timer (timer rings, tap stops), alarm 2 min ahead
-  (trace stops), update-mode confirm; then USB HID on Windows (detach from WSL first); then the prod
-  build (only after dev update mode works; re-check update mode from prod at once).
-- USB identity: the first dev flash enumerated 303a:1001 with the devkit product string (core 3.3.12
-  calls USB.begin() before setup() when CDC is on boot, so runtime setters are ignored). Fixed in the MR
-  with a project variant `variants/jc3248w535/pins_arduino.h` (303a:7D35); not yet board-verified.
-- Colour order (`rgb565_nonswapped`) and the 180-degree sprite turn are unverified on the panel.
-- esp32-deck items still not board-verified: heap flat over 30-60 min, alarm/bell sound with audio
-  kept open, resume, catch-up, health restart (README status table).
+
+- GitLab main records 0.9.1, which includes the 3.5-inch HID deck idle-CPU fix from !11. The
+  broader deck changes from !10 and its changelog from !12 are merged.
+- Local CI work adds downloadable lint reports under 0.9.1.
 
 ## Gotchas
 - ES3C28P and JC3248W535 have no battery-backed RTC; Wi-Fi without DNS breaks SNTP.

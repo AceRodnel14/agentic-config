@@ -1,5 +1,12 @@
 # watchlist
-_Last checkpoint: 2026-11-09_
+_Last checkpoint: 2026-12-15_
+
+## Session summary
+
+Self-hosted watchlist with a Go server, embedded React UI, and MongoDB. Start in cmd/app/,
+internal/, and web/. Run ./manual_cicd_lint.sh and use an isolated database for migrations
+or import tests. The Go rewrite reads existing MongoDB data, and README.md documents the
+title case-clash pre-check.
 
 ## Purpose
 Small web app that keeps a list of saved shows and whether they were watched. Entry fields:
@@ -32,7 +39,7 @@ No users; one optional shared password (`LOGIN_PASS`).
 - All CI jobs locally: `./manual_cicd_lint.sh`.
 
 ## Deploy target
-Docker / Compose, multi-arch amd64/arm64, image `eacer/watchlist` (default `latest`; `vX.Y` /
+Docker / Compose, multi-arch amd64/arm64, image `<namespace>/watchlist` (default `latest`; `vX.Y` /
 `vX.Y.Z` to pin). Plain HTTP :8080 behind an optional reverse proxy. Connects to an existing
 MongoDB 4.4 server via `MONGO_URI`. GitLab repo on gitlab.com mirrored to the GitHub user from
 apps.md; CI = gitlab-actions `templates/app.yml` with `GO_PREPARE` creating `web/dist/.keep`.
@@ -63,11 +70,10 @@ unless the user explicitly asks.
 - No migration script: a read-only mongosh pre-check for case clashes is in the README upgrade section.
 
 ## Current work
-- MR !1 (`ai/3.0.0`): 3.0.0 rewrite, 2 commits (c9559cf, a72ccb0). Review clean; functional check
-  passed (browser, mongo:4.4, 2.2 MB import on a read-only rootfs); full regression passed (amd64
-  102/102 on mongo 4.4 and 8.0, arm64 under QEMU, rollback to 2.x on the same DB works). README has
-  the read-only case-clash pre-check. Open: the user merges !1, then tags `v3.0` and `v3.0.0`.
-- agentic-config MR !45: MongoDB standards (apps.md), waiting for the user to merge.
+
+- GitLab main records 3.0.0 from merged MR !1, the Go rewrite with the existing MongoDB data
+  model.
+- Local CI work adds Go and ESLint Code Quality reports and advisory Trivy scans under 3.0.0.
 
 ## Gotchas
 - MongoDB 5+ needs AVX (x86_64) or ARMv8.2-A (arm64): no Raspberry Pi 4 or older for the database;

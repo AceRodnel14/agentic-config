@@ -1,5 +1,13 @@
 # chrome-extensions
-_Last checkpoint: 2026-11-25_
+_Last checkpoint: 2026-12-15_
+
+## Session summary
+
+Unpacked Chromium Manifest V3 extensions. media-downloader/ handles site downloads,
+download-organizer/ handles folder sorting, and passman/ integrates with the Passman
+service. Work in the affected extension and keep its manifest version independent. Run
+./manual_cicd_lint.sh and use the documented smoke runner or a visible Chromium session for
+changes that depend on live sites.
 
 ## Purpose
 Personal Chrome Manifest V3 extensions, loaded unpacked in Chromium browsers (Chrome, Brave, Edge, Chromium) on
@@ -32,8 +40,8 @@ Windows and Linux. No store publishing.
   Before every push: `./manual_cicd_lint.sh` (added in !9, copy of agentic-config `templates/app/`; runs the lint jobs in
   containers; lint_node skips, there is no package.json, so JS is covered by `node --check` + unit tests).
 - Live test in WSL (Linux Chrome, visible via WSLg), dedicated profile already logged in to the sites:
-  `google-chrome --user-data-dir=$HOME/.mediadownloader-chrome-profile --remote-debugging-port=9222 --remote-debugging-address=127.0.0.1 --enable-unsafe-extension-debugging --no-first-run --no-default-browser-check`
-  - Use `127.0.0.1:9222`, not `localhost`. Check `ps` first; another session may own it.
+  `google-chrome --user-data-dir=$HOME/.mediadownloader-chrome-profile --remote-debugging-port=9222 --remote-debugging-address=<address> --enable-unsafe-extension-debugging --no-first-run --no-default-browser-check`
+  - Use `<address>:9222`, not `localhost`. Check `ps` first; another session may own it.
   - Load/refresh via CDP `Extensions.loadUnpacked {path}` (the service worker keeps old code until re-loaded).
   - Drive with `uv run --with playwright python` + `connect_over_cdp`; buttons are `.md-download-btn[data-md-kind]`
     (Reddit: always `post`); the toast is the `div` with `z-index: 2147483000`.
@@ -61,7 +69,7 @@ None: unpacked extensions on the user's browsers. Windows users may load a copy 
 `media-downloader/README.md` "Updating an installed version".
 
 ## Conventions
-- Upstream is GitLab (`git@gitlab.com:<gitlab-user>/chrome-extensions.git`, SSH); GitHub is a mirror fed by the GitLab
+- GitLab is the upstream (SSH). GitHub is a mirror fed by the GitLab
   sync. MRs from an `ai/` branch in a separate worktree, so the user's checkout stays untouched.
 - Folder names are kebab-case (renamed 2026-10); manifest names unchanged (`mediadownloader`, `download-organizer`,
   `Passman`).
@@ -129,35 +137,12 @@ None: unpacked extensions on the user's browsers. Windows users may load a copy 
   Details: media-downloader/context.md "Two web apps".
 
 ## Current work
-- 0.3.2 merged (!7, X post buttons in both X web apps). Untested there: old UI after the queryId change, repost,
-  quote-only post, GIF, new-UI `unlike` value (assumed).
-- 0.3.3 merged (!9, RedNote profile downloads read the opened note).
-- MR !10 (`ai/0.4.0-rednote-slide-buttons`, worktree `chrome-extensions-rednote-slides`, 0.4.0), awaiting the user's merge:
-  per-slide download buttons on RedNote multi-photo post carousels (see Decisions). Reviewed (0 findings);
-  `./manual_cicd_lint.sh` passed; live-tested in WSL Chrome on a 7-photo post (slide 2 `_1` + 7-photo batch + busy lock)
-  and video post (0 slide buttons). User declined a regression test. Next: more Naver sites in a new MR.
-- MR !11 (`ai/0.3.4-ig-x-smoke`, worktree `chrome-extensions-ig-x-fix`, 0.3.4), awaiting the user's merge:
-  updated Instagram `PolarisProfilePageContentQuery` (`29609640381972919`), `PolarisStoriesV3HighlightsPageQuery`
-  (`29095961123359686`), and `PROFILE_FLAGS` (`__relay_internal__pv__PolarisDSA16EntrypointEnabledrelayprovider: false`)
-  in `sites/instagram.js` and `tools/diagnose.js`; updated `tools/smoke/` (`smoke.py` DOM `el.click()` for X `post` and
-  `tile`, `x-nasa-post` timeout 180 s). Reviewed (0 findings); `./manual_cicd_lint.sh` passed; unattended smoke suite
-  passed (`5/5`, exit 0). User declined a regression test.
-- Follow-ups (open):
-  - RedNote: live photos (N11) and single-photo notes untested live; captcha path not seen live. Also on narrow viewports
-    RedNote hides `#noteContainer > .author` (so the `note` button is hidden in DOM). Load the extension from the main
-    checkout again after !10 merges.
-  - Naver Entertain viewer: footer press name = `hname` verified for one outlet only; the "slide is still loading"
-    refusal is unit-tested only (throttled live test waited correctly); the `/photo/viewer?albumId=` page is
-    unsupported (ask the user how they reach the viewer).
-  - Future improvements (Naver): GIFs, stickers, videos, old SmartEditor 2 blog posts.
-  - Live-tested on 2026-11-25 from `test-links.csv`: Instagram story/highlight/carousel-with-video/YYMMDD caption
-    (with `preferDescriptionDate` off), Naver Blog desktop/mobile, Naver Entertain article, Reddit crosspost/gallery
-    all passed. Still untried: `preferDescriptionDate` enabled on `ig-yymmdd`, Naver Entertain `/photo/article/` and
-    viewer, Reddit `gif-video`/`redgifs`, RedNote (skipped).
-  - `~/Image-ExifTool-13.59/exiftool` is not executable; tests ran it via `perl`.
-  - Low: `tools/diagnose-reddit.js` lookup helper could validate the id and catch non-JSON.
-- Accepted: the smoke runner attaches to the only candidate tab when no tab was opened at the prompt; logged-out
-  testing is not needed (user's call).
+
+- GitLab main records 0.5.0. MR !12 added Weverse photo downloads and MR !14 added the
+  repository changelog.
+- RedNote slide actions from !10 and the Instagram profile/highlight fixes from !11 are already
+  merged.
+- Local CI work adds downloadable lint reports under 0.5.0.
 
 ## Gotchas
 - Playwright `connect_over_cdp` redirects downloads to `/tmp/playwright-artifacts-*`; reset with CDP

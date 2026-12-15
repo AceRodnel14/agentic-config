@@ -1,12 +1,20 @@
 # gitlab-actions
-_Last checkpoint: 2026-10-25_
+_Last checkpoint: 2026-12-15_
+
+## Session summary
+
+Shared GitLab pipeline library. jobs/ defines reusable jobs and templates/ supplies consumer
+entry points. Check jobs, rules, stages, and nested includes together. Consumer projects opt
+into Code Quality, Trivy image reports, and PostgreSQL metrics independently. Preserve
+GitLab as the source of truth for one-way mirrors and use the sensitive-sync template where
+required.
 
 ## Purpose
 Shared GitLab CI library included by the user's other repos (`include: project:`).
 How to consume it, the run rules and the GitHub-mirror / sensitive-sync behaviour are
-in `plugins/platform-std/standards/gitlab-ci.md`; this file only holds repo specifics.
+in `core/standards/gitlab-ci.md`; this file only holds repo specifics.
 
-## Layout
+## Stack and layout
 - `jobs/conditions.run.yml`: `.dont_run_when_github_sync[_and_tagged]` rule sets
   (currently identical): skip `[SyncWithGitHub` commits and `ai/` branches; run on any
   other branch and on `latest` / `vX.Y` / `vX.Y.Z` tags (nothing else).
@@ -23,12 +31,29 @@ in `plugins/platform-std/standards/gitlab-ci.md`; this file only holds repo spec
 - `templates/*.yml`: what repos include; each re-includes the `jobs/` it needs.
 - Its own `.gitlab-ci.yml` includes `templates/sync_to_github.yml` (it is mirrored too).
 
-## Consumers seen
-- App repos (Go + Dockerfile): `sync_to_github` + `build_container_images_dockerhub`.
-- `kubernetes-manifests`: `sync_to_github_remove_sensitive` only.
-- `agentic-config`: `lint_all` + `sync_to_github`.
+### Consumers
+- App repos with a root Dockerfile generally use `templates/app.yml`.
+- Kubernetes Manifests uses the sensitive-sync template on main. Its local CI adds `templates/lint_infra.yml`.
+- Agentic Config uses `templates/lint_all.yml` and the sensitive-sync template.
+- Reporting entry points are `templates/mr_lint_reports.yml`, `templates/mr_code_quality.yml`,
+  `templates/mr_container_scan.yml`, and `templates/mr_scan_metrics.yml`. Reindex is the pilot.
 
-## Decisions
+## How to build, test, run
+
+- Validate changed YAML and job scripts locally. Use the GitLab CI Lint API when the token allows it.
+- Check consumer includes from the consumer's project. For an MR job, verify its pipeline source and target rules as well as the YAML.
+
+## Deploy target
+
+- GitLab serves reusable templates to consumers. This repository also mirrors to GitHub.
+
+## Conventions
+
+- Hidden job definitions live in jobs/. Templates assemble them into named jobs.
+- Keep PostgreSQL result ingestion advisory and document database schema prerequisites in Guides.
+
+## Decisions and rationale
+
 - Docker Hub is the usual image target; GitLab registry / GHCR templates are kept for
   future reference (user, 2026-10-25).
 - `ai/` branches skip build/sync jobs (merged 2026-10); AI work is built and mirrored
@@ -44,20 +69,17 @@ in `plugins/platform-std/standards/gitlab-ci.md`; this file only holds repo spec
   `app.yml`, branch `ai/app-pipeline`). Existing templates unchanged, so current repos
   keep their behaviour until moved to `app.yml`.
 
-## Lint adoption notes (from local runs, 2026-10-25)
-User decision: don't add lint to these repos now; recommend it when working in them.
-- passman: needs `GO_PREPARE: mkdir -p web/dist && touch web/dist/.keep` (go:embed of
-  the Vite build); golangci-lint finds 15 issues (errcheck, staticcheck); hadolint passes.
-- docuscrypt: golangci-lint finds 2 errcheck issues.
-- kubernetes-manifests (`lint_infra`): kubeconform all valid; yamllint flags duplicate
-  keys in `checkmate/checkmate.yml` (missing `---`; fix in kubernetes-manifests MR !1).
-  Use `lint_infra`, never `lint_all`; its secret scan needs a `.gitleaks.toml`
-  allowlisting `secrets/`, `ssl/` and the other GitLab-only paths.
+## Current work
 
-## Improvement candidates (not done; MR only if the user agrees)
-- The two rule sets in `conditions.run.yml` are identical; merge or differentiate.
-- `.docker_build_container` runs one full buildx per tag; pass every `-t` to a single build.
+- MRs !9 through !13 are merged. They add downloadable lint and scan reports, fix same-project
+  container scan selection, add Code Quality, and add PostgreSQL summary and finding uploads.
+- Main still labels the report changes Unreleased. The local branch proposes numbered history
+  through 0.5.0 and records its own lint-report CI under that version.
+
+## Gotchas
+
+- The two rule sets in `conditions.run.yml` are identical.
+- `.docker_build_container` runs one buildx invocation per tag.
 - `alpine:latest` in sync jobs is unpinned.
 - `.docker_login_gitlab` computes `DATE` but never uses it.
-- `.substitute.sh` (in infra repos) echoes every real value into the job log; print
-  only a count or the replacement side.
+- Infra mirror logs can include private replacement mappings. Keep those logs private.

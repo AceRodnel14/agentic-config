@@ -9,7 +9,7 @@ inclusion: manual
 - Give each executor the goal, relevant files and standards, edit boundaries, and acceptance checks. Pass only the context needed for the task when the tool supports it. Give each file one editing owner.
 - Executors complete their assigned work, run targeted checks, and report changed paths, check results, and blockers. They work without spawning agents. Commit, push, or open merge requests only when the user authorizes that delivery and the main session assigns it.
 - The main session reviews the combined diff and runs integration checks as needed. For requested independent review or QA, pass the task's changed paths and existing check results.
-- When prompted to push to GitLab and create or update a merge request, follow the delivery standard (`delivery.md`): bump the version (patch by default, minor for new features, major only when the user explicitly requests it) and record a non-technical entry per MR in `CHANGELOG.md` (except context-only MRs).
+- When prompted to push to GitLab and create or update a merge request, follow the delivery standard (`delivery.md`). For CI/CD-only changes, keep the current version and add a non-technical entry under that version in `CHANGELOG.md`. Other versioned changes use a patch by default, a minor bump for new features, or a major bump at the user's explicit request. Context-only MRs skip versioning and changelog updates.
 
 Before editing agentic-config, consult the applicable files in `core/standards/`, including
 `core/standards/core.md`. Its standards references name files in that directory.

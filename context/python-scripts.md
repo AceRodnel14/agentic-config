@@ -1,8 +1,13 @@
 # python-scripts
-_Last checkpoint: 2026-12-01_
+_Last checkpoint: 2026-12-15_
 
 ## Session summary
-Collection of standalone Python 3.11+ automation utilities managed with `uv` (`pyproject.toml` + `uv.lock`) and self-contained `# /// script` entry points. Packages cover file organization (`file_organizer/`), Immich album folders (`immich_tools/`), Jira worklog export/viewer (`jira_worklog_export/`), Textual file listers (`list_files/`), media EXIF/metadata updaters (`media_metadata/`), Uptime Kuma monitor export (`uptime_kuma_export/`), and Playwright-based Instagram auto-downloaders (`chrome_extension_media_downloader/`, fronted by the `ig_auto.py` Textual TUI). Run `./manual_cicd_lint.sh` before pushing (`ruff check`, `ruff format --check`, `pytest` 59 tests, `shellcheck`, `yamllint`, `gitleaks`). All `.env`, `*.log`, `*_summary.txt`, and `.state/` checkpoint files under `chrome_extension_media_downloader/` are git-ignored; never commit webhook URLs or local configs.
+
+Collection of Python CLI tools, Textual TUIs, media utilities, and Playwright helpers that
+work with the browser’s Media Downloader extension. Start in the affected package and use
+the root uv workspace. Run uv sync --frozen, uv run pytest, and the targeted checks in
+./manual_cicd_lint.sh. Preserve existing state files and favor local fixtures for download
+and media-processing changes.
 
 ## Purpose
 Archive and active workspace of personal Python automation scripts (CLI tools, Textual TUIs, and visible-Chrome Playwright helpers for the `media-downloader` Chrome extension).
@@ -10,7 +15,7 @@ Archive and active workspace of personal Python automation scripts (CLI tools, T
 ## Stack and layout
 - Python `>=3.11`, managed by `uv` (`pyproject.toml`, `uv.lock`, dependency groups `jira`, `kuma`, `textual`, `dev`).
 - `chrome_extension_media_downloader/`: standalone `# /// script` Playwright (`playwright==1.64.1`) & Textual (`textual>=1,<2`) automation scripts:
-  - `ig_auto.py` — Textual TUI launcher (empty default URL with `https://instagram.com` fallback, URL detection, profile action picker, Verbose 50/50 split vs Silent live summary view, Copy Log/Summary to Clipboard buttons, saved-checkpoint banner + `--fresh` option, `p` Pause after row via `SIGUSR1`, `s` Stop via `SIGINT`).
+  - `ig_auto.py` — Textual TUI launcher (empty default URL with `<service-url>` fallback, URL detection, profile action picker, Verbose 50/50 split vs Silent live summary view, Copy Log/Summary to Clipboard buttons, saved-checkpoint banner + `--fresh` option, `p` Pause after row via `SIGUSR1`, `s` Stop via `SIGINT`).
   - `ig_stories_auto.py` — home/profile/direct stories auto-downloader with idempotent Pause/Play SVG control clicks (fallback `Space`/JS) and active center slide `(time[datetime], media_src)` fingerprint tracking so slides advance even when the URL stays `/stories/<user>/`.
   - `ig_posts_auto.py` — profile grid row-by-row downloader (3–5+ columns, batch-boundary scroll fill, 5–30s per-post + 5–10m per-row delays, `SIGUSR1` pause after current row, per-profile shortcode checkpoints under `.state/`, cumulative resume summaries tagging `[NEW]` and `[RETRY]`).
   - `ig_reels_auto.py` — profile `/reels/` row-by-row downloader (auto-appends `/reels/` to profile URLs, same delays and pause/resume checkpointing as `ig_posts_auto.py`).
@@ -29,7 +34,7 @@ Archive and active workspace of personal Python automation scripts (CLI tools, T
 - Project scripts: `uv run --no-dev [--group jira|kuma|textual] python <pkg>/<script>.py --help`
 
 ## Deploy target
-Local Linux / WSL workstation (visible Google Chrome over WSLg via CDP on `127.0.0.1:9222` with dedicated profile `~/.mediadownloader-chrome-profile`). Mirrored one-way from GitLab to GitHub via `sync_to_github.yml`.
+Local Linux / WSL workstation (visible Google Chrome over WSLg via CDP on `<address>:9222` with dedicated profile `~/.mediadownloader-chrome-profile`). Mirrored one-way from GitLab to GitHub via `sync_to_github.yml`.
 
 ## Conventions
 - `uv` + `ruff` (default 88-char line length in `pyproject.toml`, `target-version = "py311"`) + `pytest`.
@@ -45,8 +50,10 @@ Local Linux / WSL workstation (visible Google Chrome over WSLg via CDP on `127.0
 - Pause/resume in `ig_posts_auto.py` and `ig_reels_auto.py` persists per-profile shortcode sets (`completed_codes` for `ok`/`warning`, `failed_codes` for retriable errors) under `.state/` instead of row indices, so new posts shifting the grid are downloaded first (`[NEW]`), prior failures retry (`[RETRY]`), already-downloaded tiles are skipped with unbounded scroll-ahead while the page grows, and full completion clears the checkpoint.
 
 ## Current work
-- Merged: `ai/modernize-python-scripts` (GitLab MR `!1`).
-- Open MR: `ai/improve-ig-auto-scripts` (GitLab MR `!3`) — TUI clipboard copy buttons, empty default URL fallback, Media Downloader extension preflight check, `ig_stories_auto.py` pause/resume & slide-advance fix, and `ig_posts_auto.py`/`ig_reels_auto.py`/`ig_auto.py` pause/resume checkpointing.
+
+- GitLab main records 0.17.4. Merged MR !27 fixes X posts with multiple media items and
+  carousels.
+- Local CI work adds downloadable lint reports under 0.17.4.
 
 ## Gotchas
 - Chrome drops extensions loaded via CDP `Extensions.loadUnpacked` on restart. Either install `media-downloader` once via `chrome://extensions` (Developer mode → Load unpacked) or set `EXTENSION_DIR` in `.env` so scripts reload it via CDP each run.

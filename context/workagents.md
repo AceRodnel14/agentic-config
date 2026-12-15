@@ -1,5 +1,12 @@
 # workagents
-_Last checkpoint: 2026-11-23_
+_Last checkpoint: 2026-12-15_
+
+## Session summary
+
+Work-focused agent configuration for Claude Code, Kiro, and experimental Antigravity. Edit
+shared instructions under core/ and tool-specific sources under adapters/. Rebuild generated
+copies with python3 build.py and verify with python3 build.py --check and targeted tests.
+The work agent setup is designed around working-tree edits and user-controlled delivery.
 
 ## Purpose
 The user's work agent setup ("the agentic-config for work") for three tools: Claude Code
@@ -81,10 +88,9 @@ clone (directory source, read live: pull + restart), `install.sh kiro` then
   lock file for linux_amd64 + darwin_arm64, never apply.
 
 ## Current work
-- 1.0.0 in MR !4 (`ai/1.0.0`, pipeline green), waiting for the user's merge.
-- Real-install checks (not testable at home): Kiro hook `tool_name`, exit 2 blocks, model IDs via
-  `kiro-cli chat --list-models`; Antigravity hook crash/timeout behaviour, deny/ask under
-  eager/auto/Turbo, lazy MCP tool name in hooks, `Workspace` casing, `pro`/`flash`, rule files accepted.
+
+- GitLab main records 1.0.0 from merged MR !4, with the shared multi-tool layout.
+- Local CI work adds downloadable lint reports under 1.0.0.
 
 ## Gotchas
 - Known residual risks (README): `$g push`, script files, `printf ... | sh`, other languages,

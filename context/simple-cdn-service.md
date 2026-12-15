@@ -1,5 +1,12 @@
 # simple-cdn-service
-_Last checkpoint: 2026-11-08_
+_Last checkpoint: 2026-12-15_
+
+## Session summary
+
+Small nginx container for serving static files from a mounted volume. entrypoint.sh renders
+nginx.conf.template. Check Docker Compose, docker build --check ., ShellCheck, and nginx
+startup in an isolated container after changes. Network access is controlled by the
+allowlist, and files in the secured folder additionally require a URL key.
 
 ## Purpose
 Minimal static-file CDN: a plain nginx container that serves files (images etc.) from a mounted folder.
@@ -52,12 +59,11 @@ so automations can fetch them without any interaction. No frontend; the root pag
   `/usr/share/nginx/brand/` because the html root is volume-mounted; always the built-in one, LAN-only.
 
 ## Current work
-- MR 1 (`ai/secured-url-key`): `/secured/` URL key + built-in favicon. Reviewed, qa passed; waiting for the user to merge.
-- Open questions (deferred by the user / out of scope):
-  - `set_real_ip_from 0.0.0.0/0` trusts any `X-Forwarded-For`, so the LAN allowlist can be spoofed;
-    deferred by the user (hard to fix in the K8s setup).
-  - `nginx:latest` not pinned; runs as root; no `.dockerignore`, `HEALTHCHECK`, `dockerdesc.md`;
-    no CI lint template (`lint_all`); CRLF files; compose has no `build:`.
+
+- MR !1 added secured URLs and the built-in favicon. MR !2 switched publishing to the shared
+  Docker Hub and GitHub mirror jobs. Both are merged.
+- Main has no numbered release file. The local changelog proposes 0.2.0 and records the
+  reporting-only work under it. Local CI adds configuration lint and advisory Trivy scans.
 
 ## Gotchas
 - The correct key used from outside `ALLOWED_LAN` is written to error.log ("access forbidden by rule"); accepted.

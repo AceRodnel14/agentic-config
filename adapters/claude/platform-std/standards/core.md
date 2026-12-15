@@ -8,10 +8,12 @@ tool's permissions and approvals apply to every agent.
 
 - Use `ai/` branches and `AI-ed: ` prefixes for commits and MR titles. The user
   merges. Never commit or push to `main` or `master`, or merge an MR. When prompted
-  to push to GitLab and create or update an MR, bump the version (patch by default,
-  minor for new features, major only when the user explicitly requests it) and add a
-  non-technical entry to `CHANGELOG.md` (except context-only MRs). Before authorized
-  delivery or changes to README credits, read {{PLUGIN_ROOT}}/standards/delivery.md.
+  to push to GitLab and create or update an MR, follow {{PLUGIN_ROOT}}/standards/delivery.md.
+  For CI/CD-only changes, keep the current version and add a non-technical entry
+  under that version in `CHANGELOG.md`. Other versioned changes use a patch by
+  default, a minor bump for new features, or a major bump at the user's explicit
+  request. Context-only MRs skip versioning and changelog updates. Read the
+  delivery standard before authorized delivery or changes to README credits.
 - Keep secrets and private data out of commits, context, notes, and reports.
   Use placeholders for credentials, usernames, IPs, account IDs, and the user's
   domains and hostnames. Leave `.substitute` to the user.

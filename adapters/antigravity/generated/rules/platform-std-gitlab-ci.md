@@ -57,12 +57,19 @@ stages: [validate, build, sync, cleanup]
   allowlisting its GitLab-only paths (`secrets/`, `ssl/`, ...). Never allowlist all
   dotfiles: `.env`-style files are where leaks happen.
 - `app.yml` flow: pushes to branches (not `ai/*`, not ones with an open MR) and MR
-  pipelines run lint + tests (`LINT_ON_BRANCHES=true`); the default branch and release
+  pipelines run lint + tests (`LINT_ON_BRANCHES=true`); MRs targeting the default branch
+  automatically include lint/Code Quality reports (`mr_code_quality.yml`), advisory Trivy
+  container vulnerability scans (`mr_container_scan.yml`), and PostgreSQL scan metrics
+  publishing (`mr_scan_metrics.yml`; set `CODE_QUALITY_ESLINT_DIR` for ESLint Code Quality).
+  The default branch and release
   tags skip lint (`LINT_ON_DEFAULT_BRANCH=false`) and run `docker build --check`,
   `docker compose config`, `test_build` (native build, start the container, wait for
   its `HEALTHCHECK`; knobs `SMOKE_RUN=false`, `SMOKE_RUN_ARGS`, `SMOKE_TIMEOUT`), then
   the Docker Hub push, GitHub sync and cleanup. No branch images, no branch mirroring.
-- Separate-template flow: MR pipeline = lint/tests on the branch being merged; after merge, the default
+- Separate-template flow: `lint_all.yml` runs lint/tests on the MR and default branch and
+  automatically includes MR lint reports (`mr_lint_reports.yml`) and scan metrics publishing
+  (`mr_scan_metrics.yml`); repos that combine `lint_all.yml` with a standalone container
+  build template can also include `mr_container_scan.yml`. After merge, the default
   branch runs lint again, then build/push (Docker Hub) and the GitHub sync.
 - A repo with only build/sync templates gets MR pipelines with 0 jobs, which GitLab
   shows as failed "yaml invalid". Including a lint template fixes it. An include of a

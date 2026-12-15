@@ -1,9 +1,16 @@
 # jira-workloginator
-_Last checkpoint: 2026-11-06_
+_Last checkpoint: 2026-12-15_
+
+## Session summary
+
+Web app for reviewing Jira Cloud worklogs for one author or a group. The Go service is under
+cmd/app/ and internal/, and the embedded frontend is under web/. Run ./manual_cicd_lint.sh.
+When changing reporting, verify daily and weekly grouping, expected hours, per-author non-
+working days, and the compact print view.
 
 ## Purpose
 Small web app that shows the hours logged in Jira Cloud. `/` (one author): a fetch progress page
-with the log, then (1.1.0, unmerged) a Per day / Per week switch: Per day (default) = line chart of
+with the log, then (since 1.1.0) a Per day / Per week switch: Per day (default) = line chart of
 hours per day over the whole range; Per week = Monday-to-Sunday bar chart (hover splits a day into coloured per-ticket
 segments, a small date + day-total popup, and the day list scrolls to that day with matching
 colours), the fetch log below, and a day list (one line per ticket per day: `hours KEY title`).
@@ -98,18 +105,10 @@ CI = gitlab-actions `templates/app.yml`.
 - JSON storage default (no DB needed); Postgres optional via the second compose file.
 
 ## Current work
-- 1.0.0 merged to main (MR !4) but not tagged yet: tag `v1.0` / `v1.0.0` after the gitlab-actions
-  change that pushes `latest`. Remote tags so far: `v0.1` only.
-- Branch `ai/day-chart-toggle` = release 1.1.0 (main.go + Dockerfile version, CHANGELOG `## 1.1.0`,
-  README, dockerdesc): day chart + Per day / Per week toggle, initial week from today, `work_hours`
-  setting, /multiple non-working days and compact PDF (`data-print="compact"` on html). Reviewed, QA
-  functional check passed; open: frontend fixes (x-label spacing for 32-90 day ranges, non-working
-  input draft, jsdom removal), then the reviewer opens the MR.
-- Future improvements (agreed with the user, not built): non-working days as specific dates (shared
-  holidays and/or per-author leave, shaded on charts and excluded from workdays); half-day
-  non-working days.
-- Not built (proposed): arrow-key navigation on the line charts, team summary row, CSV export,
-  "needs attention" filter, user search.
+
+- GitLab main records 1.1.0 from merged MR !5, with the daily chart, work-hours settings, per-
+  author non-working days, and compact PDF.
+- Local CI work adds Go and ESLint Code Quality reports and advisory Trivy scans under 1.1.0.
 
 ## Gotchas
 - `STORAGE=json` needs a writable `/data` (path fixed); on a dev machine use compose instead of `go run`.

@@ -1,5 +1,13 @@
 # subnet-scanner
-_Last checkpoint: 2026-11-09_
+_Last checkpoint: 2026-12-15_
+
+## Session summary
+
+Self-hosted Go and React subnet scanner. The browser remembers the last scan and the server
+uses unprivileged ICMP. Start in cmd/app/, internal/scanner/, internal/server/, and web/.
+Run ./manual_cicd_lint.sh. Use a disposable Compose instance to test the scanner, including
+the Linux ping-group configuration. The API uses /api/scan and accepts IPv4 subnets of /24
+or narrower.
 
 ## Purpose
 Small self-hosted web app: ping every host of an IPv4 subnet (/24 or narrower) and show
@@ -32,7 +40,7 @@ npm --prefix web ci && npm --prefix web run lint && npm --prefix web run typeche
 ./manual_cicd_lint.sh            # CI lint/test jobs locally
 docker compose up --build -d     # http://localhost:8080
 ```
-The `icmpPinger` test pings 127.0.0.1 and skips on permission denied.
+The `icmpPinger` test pings <address> and skips on permission denied.
 
 ## Deploy target
 - Docker Hub image `<dockerhub-user>/subnet-scanner` (namespace from apps.md) only, multi-arch, distroless `:nonroot`.
@@ -59,15 +67,15 @@ The `icmpPinger` test pings 127.0.0.1 and skips on permission denied.
 - Images on Docker Hub only (old CI also pushed to GitLab registry and GHCR).
 
 ## Current work
-- Modernization MR open: subnet-scanner !1 (`ai/modernize-templates`), now also carrying
-  `manual_cicd_lint.sh`, the k8s sysctl README note and the new "IP?" logo (reviewed,
-  qa functional check passed; no regression test requested for the logo).
-- agentic-config !47: research note + the same 405/404 routing fix for `templates/app`.
-- Open: optional `v1.0.0` tag after merge.
+
+- Modernization MR !1 is merged, including the local CI runner, updated scanner UI, and non-root
+  ping.
+- Main has no numbered release file. The local changelog proposes 0.2.0 and records Code Quality
+  and advisory Trivy reports under it.
 
 ## Gotchas
 - Docker Desktop (WSL/macOS/Windows) NATs containers, so LAN scans are inaccurate; test
-  real subnets on a Linux host. Use TEST-NET `192.0.2.0/24` for dead-host tests (~3 s each).
+  real subnets on a Linux host. Use TEST-NET `<network>` for dead-host tests (~3 s each).
 - `network_mode: host` / `hostNetwork` reject net.* sysctls: set it on the host instead.
 - Without the sysctl, scans return 503 with a hint (not "all offline"); in Kubernetes set
   `net.ipv4.ping_group_range` in the pod spec (README).

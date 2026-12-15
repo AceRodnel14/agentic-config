@@ -1,5 +1,12 @@
 # passman
-_Last checkpoint: 2026-11-27_
+_Last checkpoint: 2026-12-15_
+
+## Session summary
+
+Self-hosted password manager with a Go backend, Svelte UI, PostgreSQL, and a companion
+browser extension in chrome-extensions. Backend entry points are main.go, vault.go, auth.go,
+share.go, and backup.go. Run ./manual_cicd_lint.sh. Verify ownership, revocation, and
+backup/restore behavior when touching sharing or vault data.
 
 ## Purpose
 Small self-hosted password manager (replacing Nextcloud Passwords): nested folders, click-to-copy,
@@ -92,13 +99,9 @@ apps.md; CI = gitlab-actions `templates/app.yml` (smoke run on from 1.0.0).
     notice asking the original owner(s) to reshare.
 
 ## Current work
-- MR !7 (`ai/1.2.0`, commit `7fa9418`): minor release 1.2.0, read-only password sharing (`share.go`,
-  `share_test.go`, `ShareDialog.svelte`, vault/backup/match/UI updates). Verified with
-  `./manual_cicd_lint.sh` (all jobs pass), `GOARCH=arm64` build, and a 13-step live Postgres 18
-  Docker Compose E2E test + interactive Docker demo. After merge: tag `v1.2` / `v1.2.0`.
-- 1.1.0 (MR !6) and 1.0.0 (MR !5) are merged to main; tags `v1.0` / `v1.1` not pushed yet (remote has `v0.1`, `v0.2`).
-- Open (not planned): npm audit advisories in dev-only tooling (eslint/minimatch, deepmerge);
-  if the DB drops while the page is in use, later actions show an error until reload.
+
+- GitLab main records 1.2.0 from merged MR !7, with read-only password sharing.
+- Local CI work adds Go and ESLint Code Quality reports and advisory Trivy scans under 1.2.0.
 
 ## Gotchas
 - `POSTGRES_PASSWORD` is fixed once the `pg-data` volume exists; compose refuses a blank one.

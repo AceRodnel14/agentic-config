@@ -1,5 +1,13 @@
 # agentic-config
-_Last checkpoint: 2026-11-25_
+_Last checkpoint: 2026-12-15_
+
+## Session summary
+
+Shared workflow, standards, and project notes for Claude Code, Codex, Kiro, and Antigravity.
+Use root AGENTS.md and core/standards/ for workflow and policy, adapters/ for tool-specific
+sources, and build.py for generated files. Run python3 build.py --check and the targeted
+tests after generation. Context is loaded from the last-fetched GitLab main. The current
+delivery work keeps CI/CD-only changes under the existing version in CHANGELOG.md.
 
 ## Purpose
 The user's shared workflow, standards and project context for Codex, Claude Code
@@ -78,9 +86,9 @@ marketplaces: `marketplace update` + `plugin update` per plugin. Kiro/Antigravit
   generated trees. One owner per file in team work.
 - Keep every file small; don't add agents, skills or plugins that weren't agreed.
 - No secrets, tokens, private hostnames or real account IDs anywhere (mirrored to GitHub).
-- Ship via the `release` skill: branch `ai/<version>`, CHANGELOG section per version,
+- Ship via the `release` skill: branch `ai/<version>`, CHANGELOG section per versioned MR,
   `AI-ed: ` commits and MR title, MR via push options. Never push to main or merge.
-  An unmerged `ai/<version>` branch takes further changes into its open MR.
+  CI/CD-only changes go under the current version. An unmerged release branch can take further changes into its open MR.
 - Plugin `version` = repo version on release (platform-std's in `adapters/claude/source/`).
 - Context MRs: one save = one MR (`ai/context-<repo>`), from a worktree in the scratchpad,
   no CHANGELOG, no version bump.
@@ -119,35 +127,10 @@ marketplaces: `marketplace update` + `plugin update` per plugin. Kiro/Antigravit
   price table in `hooks/pricing.ts`.
 
 ## Current work
-- 1.0.0 multi-tool restructure merged (MR !65), 1.0.1 CI alpine bash skip merged (MR !66),
-  1.0.2 compact reply rules + token-reduction note merged.
-- 1.0.3 (MR !74): `core.md` + `core/scripts/guard_rules.py` enforce delete boundaries across all
-  three tools (deletions allowed only inside the active project directory or temp folders
-  `/tmp`, `$TMPDIR`, session scratchpad; never project/temp root or temp-root globs; outside
-  deletes denied so the agent hands the command to the user) and state baseline orchestrator +
-  subagent capabilities (workspace/temp read/write, shell incl. Docker on trusted WSL, WSL
-  Chrome); `adapters/antigravity/` sets `model: inherit` on all 8 agents, upgrades domain rules to
-  `trigger: glob` (`go`, `python`, `terraform` with comma-separated `globs` strings) and
-  `trigger: model_decision` (`apps`, `containers`, `embedded`, `frontend`, `gitlab-ci`), adds
-  explicit `tools` (`read_file`, `write_file`, `edit_file`, `run_command`, `search_web`,
-  `send_message`, `manage_task`, `schedule`, plus `invoke_subagent` on orchestrator/qa/rea and
-  team/UI tools on orchestrator) and `commandExecutionPolicy: eager` on all 8 agents (for
-  git/MR, Docker, `uv` and WSL Chrome via Playwright/CDP since sandbox unmounts `/opt` and hides
-  WSLg sockets) after live Antigravity IDE checks confirmed omitted `tools:` falls back to 6
-  read-only/misc tools, documents browser tracking + secret redaction (`core.md`) and ESP32
-  guard rules, updates `hooks.json` + `antigravity_guard.py` for IDE tool names, path-key-only
-  extraction and browser/MCP `file://` URL guards, and adds Kiro `sandbox_network`/`fs_read`
-  Chrome allows (`agy 1.5.16` strict validation passes 8 agents + 9 rules).
-- User checks on real installs: Kiro (hook fires with real `tool_name`, exit 2 blocks,
-  SessionStart stdout reaches context, model IDs via `--list-models`); Antigravity IDE live
-  checks confirmed always-on rules, SessionStart `injectSteps`, `run_command` PreToolUse deny,
-  explicit `tools:` reload on subagents, and sandbox `.git/` read-only + network isolation — still
-  open: hook crash/timeout behaviour, App/CLI acceptance of IDE `tools:` names, deny under
-  eager/auto/Turbo, `allow` not loosening review, SessionStart for subagents, global
-  `glob`/`model_decision` auto-firing inside `invoke_subagent`, `Orchestrator` mode `inherit`.
-- The user checks `.substitute` mappings keyed on `plugins/...` paths (now `adapters/claude/...`).
-- Older open items: check the 96x80 crab live in the desktop app; confirm the user's messages
-  arrive with origin `composer`/`sdk` (change-scope trust renewal); keep `hooks/pricing.ts` current.
+
+- GitLab main records 1.2.0 (MR !84), which established shared SemVer and changelog rules.
+- The local ai/versioning-ci branch updates the delivery rule for CI/CD-only changes and adds MR
+  lint reports. The policy update is recorded as a proposed 1.2.1.
 
 ## Gotchas
 - Antigravity IDE: omitting `tools:` in `~/.gemini/config/agents/*.md` restricts custom agents to

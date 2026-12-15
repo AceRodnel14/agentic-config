@@ -1,6 +1,12 @@
 # Changelog
 
+## 1.2.1 - 2026-12-15
+
+- Updated the delivery rules across all tools so CI/CD-only changes are recorded under the current version.
+- Updated shared CI guidance to reflect bundled merge request reports, container scans, and scan metrics publishing in `gitlab-actions`.
+
 ## 1.2.0 - 2026-12-13
+- Merge requests make code-check reports available to reviewers.
 - Added universal SemVer versioning rules across Claude Code, Kiro, Antigravity, and Codex whenever pushing to GitLab and creating or updating a merge request: patch bump by default, minor bump for new features, and major bump only when explicitly requested by the user (context-only MRs excluded).
 - Added a requirement to maintain a per-MR, non-technical `CHANGELOG.md` entry in every repository and keep existing version metadata files in sync.
 - Updated Antigravity's delivery rule trigger and Codex's installer instructions so all tools load the versioning and changelog rules consistently.

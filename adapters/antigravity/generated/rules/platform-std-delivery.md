@@ -28,8 +28,16 @@ and skip versioning and changelog updates).
   - Determine the current released version from the highest `## X.Y.Z` heading in
     `origin/main:CHANGELOG.md` (else the repo's version manifest/file or latest git tag;
     if none exists, start from `0.1.0`).
+  - **CI/CD-only changes keep the current version.** This covers changes limited
+    to how the project is checked, built, published, deployed, or mirrored. Examples
+    include pipeline configuration, merge request reports, and lint-only scripts
+    or dependencies. Keep version metadata at the current version and add a
+    concise, non-technical bullet under that version in `CHANGELOG.md`. If it
+    has no heading yet, use the current version determined above.
+  - An MR that also changes the delivered project or a feature of a shared tool
+    follows the versioned rules below.
   - **Patch (`X.Y.(Z+1)`):** default for bug fixes, tweaks, refactors, docs, or
-    maintenance changes.
+    maintenance changes to the project itself.
   - **Minor (`X.(Y+1).0`):** when the MR introduces new features or capabilities.
   - **Major (`(X+1).0.0`):** only when the user explicitly requests a major version
     update or upgrade.
@@ -38,13 +46,14 @@ and skip versioning and changelog updates).
     existing `CHANGELOG.md` entry rather than bumping again.
 - **Changelog (`CHANGELOG.md`):**
   - Maintain one `## <version> - <YYYY-MM-DD>` section at the top of the root
-    `CHANGELOG.md` per MR.
+    `CHANGELOG.md` per versioned MR. Record CI/CD-only changes as bullets under
+    the current version heading.
   - Write concise, non-technical (user-facing) bullet points describing what changed
     for the user, avoiding internal code symbols or implementation trivia.
-  - Keep the MR title (e.g. `AI-ed: <version> <summary>`) and MR Summary aligned with
-    the changelog entry.
+  - Keep the MR title (e.g. `AI-ed: <version> <summary>` or `AI-ed: <summary>` for
+    no-bump CI/CD MRs) and MR Summary aligned with the changelog entry.
 - **Version metadata:**
-  - Sync any existing version metadata that tracks the repo version (e.g.
+  - When the repo version changes, sync existing metadata that tracks it (e.g.
     `plugin.json`, `manifest.json`, `package.json`, `pyproject.toml`,
     `Dockerfile` `ARG VERSION`, `main.go` `var version`).
   - In multi-project repositories whose sub-projects have their own manifests (such as

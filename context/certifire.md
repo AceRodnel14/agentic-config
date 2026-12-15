@@ -1,5 +1,13 @@
 # certifire
-_Last checkpoint: 2026-11-02_
+_Last checkpoint: 2026-12-15_
+
+## Session summary
+
+Self-hosted certificate manager with a Go API, embedded web UI, PostgreSQL, and OpenSSL.
+Start in cmd/app/, internal/, web/, and k8s_cron/ for expiry reminders. Run
+./manual_cicd_lint.sh for shared checks or docker compose up --build for a local stack. Keep
+database migrations additive and check certificate, renewal, reminder, and backup behavior
+when changing those paths.
 
 ## Purpose
 CertiFire: small self-hosted web app that creates self-signed SSL certificates for homelab apps.
@@ -98,24 +106,19 @@ from apps.md; CI includes gitlab-actions `templates/app.yml`.
   Postgres stays on major 18; keep the existing `POSTGRES_PASSWORD` (fixed once the volume exists).
 
 ## Current work
-- MR !4 (`ai/1.0.0`): major release 1.0.0: `latest` default, minor-pinned images, `.env` rules,
-  MIT LICENSE, version in the binary, compose POSTGRES_PASSWORD guard, QA-suite fixes, spec update,
-  date-based reminders + `remind` + `k8s_cron/`, schema-change rule, ruff fixes for
-  `qa/helpers/fwd.py` (EXE001 `fcc315e`, format `6d536c7`), `manual_cicd_lint.sh` (`4b65066`). Reviewed; QA 562/0.
-  Merge after gitlab-actions !7 (compose-check placeholder) and the gitlab-actions change that
-  pushes `latest`; then tag `v1.0` / `v1.0.0`.
-- Released so far: tag `v0.1` only.
-- Next: Kubernetes manifests (Traefik + KEDA) in kubernetes-manifests, including the CronJob.
+
+- GitLab main records 1.0.0 (MR !4), including date-based reminders and the reminder command.
+- Local CI work adds Go and ESLint Code Quality reports and advisory Trivy scans under 1.0.0.
 
 ## Gotchas
 - QA stack runs on an `internal: true` network; a `gw` relay (`qa/helpers/fwd.py`) is the only way
   in from the host. Never stop the webhook stub in a case: `discord.com` would resolve to the real
-  host (happened once, fake data, fixed by pinning to 127.0.0.1).
+  host (happened once, fake data, fixed by pinning to <address>).
 - `qa` case E5 (cases_02) tampers a cert so it can't decrypt; cases_05 deletes that row first,
   otherwise backup-all correctly returns 500.
 - Recreating the app container clears in-memory throttles and drops its logs.
 - Docker Desktop: published-port traffic reaches the container from the Docker network gateway, so
-  for backup-all bind on loopback (`APP_BIND=127.0.0.1`) and allow the Docker network.
+  for backup-all bind on loopback (`APP_BIND=<address>`) and allow the Docker network.
 - `go test ./...` also walks `web/node_modules`; use `./internal/... ./cmd/...`.
 - `-race` can't run in the alpine Go image (no cgo).
 - yeka/zip is unmaintained and zip-AES uses PBKDF2-SHA1 x1000 (hence the 16-char minimum).

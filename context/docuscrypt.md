@@ -1,5 +1,12 @@
 # docuscrypt
-_Last checkpoint: 2026-11-02_
+_Last checkpoint: 2026-12-15_
+
+## Session summary
+
+Stateless web app for encrypting and decrypting modern Office documents and PDFs. The Go
+entry point is main.go, with document handling under internal/ and web assets under app/.
+Run ./manual_cicd_lint.sh or use Docker Compose for a smoke run. Test round trips for the
+document formats affected by a change.
 
 ## Purpose
 DocusCrypt: small stateless web app that encrypts and decrypts password-protected documents:
@@ -57,12 +64,9 @@ CI = gitlab-actions `templates/app.yml` (from 3.0.0; before: build + sync templa
   always stays inside the set.
 
 ## Current work
-- 3.0.0 is merged to `main` (MR !2): compose, Self-hosting README, health checks, port 8080, pinned
-  images, version in the binary, CHANGELOG, password-character docs, SVG favicon. Next: tag
-  `v3.0` / `v3.0.0` once the gitlab-actions change that pushes `latest` is in.
-- MR !3 (`ai/manual-cicd-lint`, `a6a5735`): adds `manual_cicd_lint.sh` (+ `.dockerignore`, README line).
-- Tags so far: `v1`, `v1.20260916`, `v2`, `v2.0`, `v2.20261003` (old date-based scheme, ends with
-  3.0.0; Docker Hub also has `main`, `main-<ts>`).
+
+- GitLab main records 3.0.0 (MR !2). The local lint runner from !3 has also merged.
+- Local CI work adds Go Code Quality and advisory Trivy reports under 3.0.0.
 
 ## Gotchas
 - A `PORT` set in `.env` without a matching port mapping makes the app unreachable under compose.
