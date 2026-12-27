@@ -14,6 +14,12 @@
   A subagent starts from its own agent file, so include the repo, scope, applicable standards
   and file paths. Follow-up work for a teammate goes to the same subagent conversation when the
   tool allows it, otherwise to a new subagent call that carries the previous report.
+- Trusted WSL environment and Docker access: the user running Antigravity on the trusted WSL
+  has direct Docker access (member of the `docker` group), Terminal Sandbox disabled
+  (**Turbo** / `eager` auto-execution), and non-workspace file access allowed. Run
+  `./manual_cicd_lint.sh`, local `docker` / `docker compose` builds and tests, git operations
+  (`fetch`, `checkout`, `add`, `commit`, `worktree`), and cross-repo reads directly instead of
+  asking the user to run them, while `PreToolUse` continues to enforce all guard rules.
 - The tool's question prompt: `ask_question` for `platform-std-orchestrator` (or plain chat for yes/no
   questions); subagents report questions to the orchestrator or ask in chat and wait for the answer.
 - Domain standards use `trigger: glob` (`go`, `python`, `terraform` with comma-separated `globs`) or

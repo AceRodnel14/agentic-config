@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.2 - 2026-12-27
+
+- Updated Antigravity guidance to note that the trusted WSL user has direct Docker access for running local CI lints (`manual_cicd_lint.sh`) and container checks without handing them off.
+- Documented the recommended trusted-WSL Antigravity local settings and reusable command allow-list entries in the setup guide.
+
 ## 1.2.1 - 2026-12-15
 
 - Updated the delivery rules across all tools so CI/CD-only changes are recorded under the current version.

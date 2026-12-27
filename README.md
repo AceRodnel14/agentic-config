@@ -382,6 +382,15 @@ Limits, mostly unconfirmed across all surfaces:
   `globs`) or `trigger: model_decision` (`apps`, `containers`, `embedded`, `frontend`,
   `gitlab-ci`); subagents still read their matching rule file by path. ESP32 board
   flash/monitor commands are denied by the guard and handed to the user.
+- Recommended trusted-WSL local setup (configured in the Antigravity UI or
+  `~/.gemini/config/config.json`; `install.sh` never edits user settings): **Turbo**
+  preset (`eager` auto-execution, Terminal Sandbox disabled), non-workspace file access
+  allowed (for cross-repo tasks and `agentic-config` context worktrees), and Docker
+  access for the WSL user (`docker` group) so `./manual_cicd_lint.sh` and local
+  `docker` / `docker compose` checks run directly. If using a stricter permission preset,
+  reusable allow rules are `command(git fetch)`, `command(git checkout)`, `command(git add)`,
+  `command(git commit)`, `command(git worktree)`, `command(./manual_cicd_lint.sh)`, and
+  `command(/usr/bin/google-chrome)`.
 
 ## Develop
 
