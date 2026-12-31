@@ -1,5 +1,5 @@
 # setup-scripts
-_Last checkpoint: 2026-12-15_
+_Last checkpoint: 2026-12-31_
 
 ## Session summary
 
@@ -48,8 +48,7 @@ runtime updates, optional tools, and migration from Bash to Zsh.
 
 ## Current work
 
-- GitLab main records 0.1.0, the initial wizard and Linux provisioning release.
-- Local CI work adds downloadable lint reports under 0.1.0.
+- Main is at `0.4.0` (standalone Linux/VM/miniPC provisioning, Incus/KVM + `virt-manager`, hardened OpenSSH, custom CA trust, `scripts/verify.sh` / `verify-setup`, and OpenTofu installation support).
 
 ## Gotchas
 

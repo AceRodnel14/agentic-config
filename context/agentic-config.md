@@ -1,5 +1,5 @@
 # agentic-config
-_Last checkpoint: 2026-12-15_
+_Last checkpoint: 2026-12-31_
 
 ## Session summary
 
@@ -128,9 +128,8 @@ marketplaces: `marketplace update` + `plugin update` per plugin. Kiro/Antigravit
 
 ## Current work
 
-- GitLab main records 1.2.0 (MR !84), which established shared SemVer and changelog rules.
-- The local ai/versioning-ci branch updates the delivery rule for CI/CD-only changes and adds MR
-  lint reports. The policy update is recorded as a proposed 1.2.1.
+- Main is at `1.2.2` (includes Antigravity trusted-WSL guidance and `context/eq-visualizer.md`).
+- Open MR `!88` (`ai/1.3.0`) adds paired WCAG AA hex palettes, `Default` domain theme mode via `/.well-known/theme.json`, curated swatches + `#RRGGBB` picker in starter templates, the upper-right dropdown version rule, multi-container `Dockerfile.<suffix>` CI guidance + `manual_cicd_lint.sh`, and refreshed `context/*.md` notes.
 
 ## Gotchas
 - Antigravity IDE: omitting `tools:` in `~/.gemini/config/agents/*.md` restricts custom agents to

@@ -1,5 +1,5 @@
 # watchlist
-_Last checkpoint: 2026-12-15_
+_Last checkpoint: 2026-12-31_
 
 ## Session summary
 
@@ -25,7 +25,9 @@ No users; one optional shared password (`LOGIN_PASS`).
 - `internal/store/`: `store.go` (types, validation, `Store` interface used by the fake in tests),
   `mongo.go` (mongo-driver/v2 v2.10.0; the only backend).
 - `web/src/`: `api.ts` (typed client), `components/Watchlist.tsx`, `ItemForm.tsx`, `ItemRow.tsx`,
-  plus template parts (Appearance, Login, Menu, Logo, `theme.ts` with `DEFAULT_HUE` 215 from the logo).
+  plus template parts (Appearance with server-saved SVG icon, Login, Menu with version footer, Logo,
+  `theme.ts` with paired slate-blue hex `DEFAULT_PALETTE`, curated swatches + `#RRGGBB` picker, and
+  `Default` mode via `/.well-known/theme.json`).
 - One `docker-compose.yml`: app only, MongoDB is external (user decision).
 
 ## How to build, test, run
@@ -71,9 +73,8 @@ unless the user explicitly asks.
 
 ## Current work
 
-- GitLab main records 3.0.0 from merged MR !1, the Go rewrite with the existing MongoDB data
-  model.
-- Local CI work adds Go and ESLint Code Quality reports and advisory Trivy scans under 3.0.0.
+- Main is at `3.1.1` (includes MongoDB-backed appearance + custom SVG icon and security updates).
+- Open MR `!5` (`ai/3.2.0`) replaces the hue slider with the paired slate-blue hex palette, curated swatches + `#RRGGBB` picker (`color` in `/api/appearance`), `Default` mode via `/.well-known/theme.json`, and `watchlist v3.2.0` in the Menu dropdown.
 
 ## Gotchas
 - MongoDB 5+ needs AVX (x86_64) or ARMv8.2-A (arm64): no Raspberry Pi 4 or older for the database;

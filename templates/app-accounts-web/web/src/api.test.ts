@@ -29,7 +29,7 @@ describe('api client', () => {
   })
 
   test('getState parses the state', async () => {
-    const body = { setupDone: true, user: { username: 'admin', isAdmin: true, theme: { mode: 'auto', hue: null } } }
+    const body = { setupDone: true, user: { username: 'admin', isAdmin: true, theme: { mode: 'default', color: null } } }
     const f = mockFetch(Response.json(body))
     await expect(api.getState()).resolves.toEqual(body)
     expect(lastCall(f).url).toBe('/api/state')
@@ -38,11 +38,11 @@ describe('api client', () => {
 
   test('saveTheme sends a JSON body with PUT', async () => {
     const f = mockFetch(new Response(null, { status: 204 }))
-    await api.saveTheme({ mode: 'dark', hue: 120 })
+    await api.saveTheme({ mode: 'dark', color: '#059669' })
     const { url, init } = lastCall(f)
     expect(url).toBe('/api/account/theme')
     expect(init.method).toBe('PUT')
-    expect(init.body).toBe(JSON.stringify({ mode: 'dark', hue: 120 }))
+    expect(init.body).toBe(JSON.stringify({ mode: 'dark', color: '#059669' }))
     expect(new Headers(init.headers).get('Content-Type')).toBe('application/json')
   })
 

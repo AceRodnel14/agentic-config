@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0 - 2026-12-31
+
+- Added paired light and dark hex colour palettes to the web application starter templates so every app has its own distinct brand palette across light, dark, and automatic modes with verified contrast.
+- Added a domain-wide `Default` appearance mode alongside per-app `Light`, `Dark`, and `Auto` overrides so homelab deployments can set a shared default mode at the reverse proxy while letting individual apps stay pinned locally.
+- Replaced the hue slider in the web starter's Appearance menu and user account settings with curated hex colour swatches and a custom `#RRGGBB` colour picker.
+- Added a web UI standard requiring apps to display the app name and release version at the bottom of the upper-right user or menu dropdown.
+- Updated the GitLab CI standard and `manual_cicd_lint.sh` template to support multi-container `Dockerfile.<suffix>` discovery (`<repo>-<suffix>` images) alongside root `Dockerfile`.
+- Updated the application and frontend standards across Claude Code, Kiro, Antigravity, and Codex for paired hex palettes, domain-default theme resolution, and strict Content-Security-Policy styling rules.
+
 ## 1.2.2 - 2026-12-27
 
 - Updated Antigravity guidance to note that the trusted WSL user has direct Docker access for running local CI lints (`manual_cicd_lint.sh`) and container checks without handing them off.

@@ -1,5 +1,5 @@
 # guides
-_Last checkpoint: 2026-12-15_
+_Last checkpoint: 2026-12-31_
 
 ## Session summary
 
@@ -16,10 +16,8 @@ merge requests.
 
 ## Stack and layout
 
-- `ci_metrics/README.md` documents setup, migration, and troubleshooting.
-- `01-create-roles.sql` creates the database roles. `02-install-schema.sql`
-  installs summary storage. `03-add-findings.sql` adds individual findings.
-- `ci-metrics-dashboard.json` is imported into Grafana with its PostgreSQL data source.
+- `ci_metrics/` (README, SQL scripts, Grafana dashboard JSON, and CLI script for querying active vulnerabilities and code-check findings in list/Markdown/JSON formats).
+- `opentofu_aws/` (AWS + OpenTofu setup guide covering CLI-only Admin IAM user / optional AWS SSO, GitLab HTTP state, AWS AI opt-out, and deploying `cold-storage`).
 
 ## How to build, test, run
 
@@ -49,8 +47,7 @@ merge requests.
 
 ## Current work
 
-- GitLab main currently contains the initial README. The guide files, the 0.1.0
-  changelog, and the lint/sync pipeline are on the local pending work.
+- Main is at `0.3.0` (CI metrics guide + CLI findings query script, and OpenTofu/AWS guide).
 
 ## Gotchas
 

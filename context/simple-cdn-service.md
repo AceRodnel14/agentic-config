@@ -1,5 +1,5 @@
 # simple-cdn-service
-_Last checkpoint: 2026-12-15_
+_Last checkpoint: 2026-12-31_
 
 ## Session summary
 
@@ -60,10 +60,7 @@ so automations can fetch them without any interaction. No frontend; the root pag
 
 ## Current work
 
-- MR !1 added secured URLs and the built-in favicon. MR !2 switched publishing to the shared
-  Docker Hub and GitHub mirror jobs. Both are merged.
-- Main has no numbered release file. The local changelog proposes 0.2.0 and records the
-  reporting-only work under it. Local CI adds configuration lint and advisory Trivy scans.
+- Main is at `0.2.1` (secured `/secured/` URL keys, built-in favicon, shared Docker Hub + GitHub mirror CI, and minimal pinned Alpine-based nginx image).
 
 ## Gotchas
 - The correct key used from outside `ALLOWED_LAN` is written to error.log ("access forbidden by rule"); accepted.

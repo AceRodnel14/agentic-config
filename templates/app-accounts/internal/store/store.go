@@ -29,8 +29,8 @@ CREATE TABLE IF NOT EXISTS users (
     kek_salt            BYTEA NOT NULL,
     wrapped_dek         BYTEA NOT NULL,
     escrow_dek          BYTEA NOT NULL,
-    theme_mode          TEXT NOT NULL DEFAULT 'light',
-    theme_hue           SMALLINT,
+    theme_mode          TEXT NOT NULL DEFAULT 'default',
+    theme_color         TEXT,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     password_changed_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -153,10 +153,10 @@ func (s *Store) Setup(ctx context.Context, meta map[string][]byte, admin *User) 
 
 // --- users ---
 
-// Theme is a user's appearance preference. A nil Hue is the default accent.
+// Theme is a user's appearance preference. Mode is default/light/dark/auto; a nil Color uses the app's default hex palette.
 type Theme struct {
-	Mode string `json:"mode"`
-	Hue  *int16 `json:"hue"`
+	Mode  string  `json:"mode"`
+	Color *string `json:"color"`
 }
 
 // User is one account row.
@@ -187,11 +187,11 @@ func insertUser(ctx context.Context, q querier, u *User) error {
 // CreateUser inserts u and sets its ID; ErrExists if the name is taken.
 func (s *Store) CreateUser(ctx context.Context, u *User) error { return insertUser(ctx, s.pool, u) }
 
-const userCols = `id, username, is_admin, auth_salt, auth_hash, kek_salt, wrapped_dek, escrow_dek, theme_mode, theme_hue`
+const userCols = `id, username, is_admin, auth_salt, auth_hash, kek_salt, wrapped_dek, escrow_dek, theme_mode, theme_color`
 
 func scanUser(row pgx.Row) (*User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Username, &u.IsAdmin, &u.AuthSalt, &u.AuthHash, &u.KEKSalt, &u.WrappedDEK, &u.EscrowDEK, &u.Theme.Mode, &u.Theme.Hue)
+	err := row.Scan(&u.ID, &u.Username, &u.IsAdmin, &u.AuthSalt, &u.AuthHash, &u.KEKSalt, &u.WrappedDEK, &u.EscrowDEK, &u.Theme.Mode, &u.Theme.Color)
 	if err != nil {
 		return nil, notFound(err)
 	}
@@ -250,7 +250,7 @@ func (s *Store) SavePassword(ctx context.Context, u *User, keepTokenHash []byte)
 
 // SetTheme stores a user's theme.
 func (s *Store) SetTheme(ctx context.Context, userID int64, t Theme) error {
-	_, err := s.pool.Exec(ctx, `UPDATE users SET theme_mode = $2, theme_hue = $3 WHERE id = $1`, userID, t.Mode, t.Hue)
+	_, err := s.pool.Exec(ctx, `UPDATE users SET theme_mode = $2, theme_color = $3 WHERE id = $1`, userID, t.Mode, t.Color)
 	return err
 }
 
@@ -305,10 +305,10 @@ func (s *Store) CreateSession(ctx context.Context, tokenHash []byte, userID int6
 func (s *Store) GetSession(ctx context.Context, tokenHash []byte) (*Session, error) {
 	var x Session
 	err := s.pool.QueryRow(ctx,
-		`SELECT s.user_id, u.username, u.is_admin, u.theme_mode, u.theme_hue, s.wrapped_dek, s.expires_at
+		`SELECT s.user_id, u.username, u.is_admin, u.theme_mode, u.theme_color, s.wrapped_dek, s.expires_at
 		 FROM sessions s JOIN users u ON u.id = s.user_id
 		 WHERE s.token_hash = $1 AND s.expires_at > now()`, tokenHash,
-	).Scan(&x.UserID, &x.Username, &x.IsAdmin, &x.Theme.Mode, &x.Theme.Hue, &x.WrappedDEK, &x.ExpiresAt)
+	).Scan(&x.UserID, &x.Username, &x.IsAdmin, &x.Theme.Mode, &x.Theme.Color, &x.WrappedDEK, &x.ExpiresAt)
 	if err != nil {
 		return nil, notFound(err)
 	}

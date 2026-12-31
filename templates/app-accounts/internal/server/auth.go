@@ -20,7 +20,10 @@ import (
 
 const minPasswordLen = 8
 
-var usernameRe = regexp.MustCompile(`^[A-Za-z0-9._-]{3,32}$`)
+var (
+	usernameRe = regexp.MustCompile(`^[A-Za-z0-9._-]{3,32}$`)
+	hexColorRe = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+)
 
 // Session is an authenticated request's identity and unwrapped data key.
 type Session struct {
@@ -129,7 +132,7 @@ func newUser(username, password string, isAdmin bool, pub *ecdh.PublicKey) (*sto
 	return &store.User{
 		Username: username, IsAdmin: isAdmin,
 		AuthSalt: k.AuthSalt, AuthHash: k.AuthHash, KEKSalt: k.KEKSalt, WrappedDEK: k.WrappedDEK, EscrowDEK: escrow,
-		Theme: store.Theme{Mode: "light"},
+		Theme: store.Theme{Mode: "default"},
 	}, dek, nil
 }
 
@@ -345,26 +348,26 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request, st
 
 func (s *Server) handleTheme(w http.ResponseWriter, r *http.Request, st *store.Store, sess *Session) {
 	var in struct {
-		Mode string `json:"mode"`
-		Hue  *int   `json:"hue"`
+		Mode  string  `json:"mode"`
+		Color *string `json:"color"`
 	}
 	if !readJSON(w, r, &in) {
 		return
 	}
 	t := store.Theme{Mode: in.Mode}
 	switch in.Mode {
-	case "auto", "light", "dark":
+	case "default", "auto", "light", "dark":
 	default:
 		writeError(w, http.StatusBadRequest, "Invalid theme mode.")
 		return
 	}
-	if in.Hue != nil {
-		if *in.Hue < 0 || *in.Hue > 359 {
-			writeError(w, http.StatusBadRequest, "Hue must be 0 to 359.")
+	if in.Color != nil {
+		if !hexColorRe.MatchString(*in.Color) {
+			writeError(w, http.StatusBadRequest, "Colour must be a #RRGGBB hex value.")
 			return
 		}
-		h := int16(*in.Hue)
-		t.Hue = &h
+		c := strings.ToLower(*in.Color)
+		t.Color = &c
 	}
 	if err := st.SetTheme(r.Context(), sess.UserID, t); err != nil {
 		serverError(w, r, err)

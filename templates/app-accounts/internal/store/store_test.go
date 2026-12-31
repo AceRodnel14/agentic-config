@@ -27,8 +27,15 @@ func TestSchemaIdempotentAndUsers(t *testing.T) {
 		t.Errorf("duplicate: %v", err)
 	}
 	got, err := st.UserByName(ctx, "aLiCe")
-	if err != nil || got.ID != u.ID || got.Theme.Mode != "light" || got.Theme.Hue != nil {
+	if err != nil || got.ID != u.ID || got.Theme.Mode != "default" || got.Theme.Color != nil {
 		t.Errorf("lookup %+v %v", got, err)
+	}
+	col := "#059669"
+	if err := st.SetTheme(ctx, u.ID, store.Theme{Mode: "dark", Color: &col}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err = st.UserByID(ctx, u.ID); err != nil || got.Theme.Mode != "dark" || got.Theme.Color == nil || *got.Theme.Color != col {
+		t.Errorf("SetTheme %+v %v", got, err)
 	}
 	if _, err := st.UserByName(ctx, "nobody"); !errors.Is(err, store.ErrNotFound) {
 		t.Error("missing user")

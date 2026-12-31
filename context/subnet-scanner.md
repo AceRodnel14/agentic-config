@@ -1,5 +1,5 @@
 # subnet-scanner
-_Last checkpoint: 2026-12-15_
+_Last checkpoint: 2026-12-31_
 
 ## Session summary
 
@@ -24,8 +24,8 @@ Built from agentic-config `templates/app` + `templates/app-web` (no accounts, no
   when >2 addresses), `scan.go` (`Pinger` interface, 50 concurrent, address order),
   `icmp.go` (udp4 ping socket per host, 3 probes x 1 s, `listenErr` maps EACCES/EPERM to
   `ErrNotPermitted`).
-- `web/` - React + TS (Vite), `DEFAULT_HUE` 175; `src/api.ts`, `src/lastScan.ts`
-  (localStorage key `subnet-scanner.last-scan`), `src/App.tsx`.
+- `web/` - React + TS (Vite), paired teal hex palette (`DEFAULT_PALETTE`) + curated swatches / custom `#RRGGBB` picker + 4-way mode (`Default` via `/.well-known/theme.json`, `Light`, `Dark`, `Auto`); `src/api.ts`, `src/lastScan.ts`
+  (localStorage key `subnet-scanner.last-scan`), `src/App.tsx`, `Menu` with version footer.
 - Logo: "IP?" mark (white rounded square, green `#20885a` "IP", red `#dd413a` "?", SVG
   paths only, 24x24 viewBox) in `web/public/favicon.svg` and `web/src/components/Logo.tsx`;
   keep the two path sets identical.
@@ -48,7 +48,7 @@ The `icmpPinger` test pings <address> and skips on permission denied.
   branches and MRs; image + GitHub sync on main and `vX.Y[.Z]` tags).
 
 ## Conventions
-- API: `GET /api/info` (`base_url`, `default_subnet`, `has_icon`), `POST /api/scan`
+- API: `GET /api/info` (`base_url`, `default_subnet`, `has_icon`, `version`), `POST /api/scan`
   `{"subnet"}` -> `[{ip, alive}]`; 400 plain text (invalid/IPv6/wider than /24),
   405 wrong method, 503 ICMP not permitted, 500 other ping errors. No `/scan` alias.
 - `GET /favicon.ico` serves the `ICON` file (readable by UID 65532), else 404; the UI
@@ -68,10 +68,8 @@ The `icmpPinger` test pings <address> and skips on permission denied.
 
 ## Current work
 
-- Modernization MR !1 is merged, including the local CI runner, updated scanner UI, and non-root
-  ping.
-- Main has no numbered release file. The local changelog proposes 0.2.0 and records Code Quality
-  and advisory Trivy reports under it.
+- Main is at `0.3.1`.
+- Open MR `!5` (`ai/0.4.0`) replaces the hue slider with the paired teal hex palette, curated swatches + `#RRGGBB` picker, `Default` mode via `/.well-known/theme.json`, and the `subnet-scanner v0.4.0` footer in the Menu dropdown.
 
 ## Gotchas
 - Docker Desktop (WSL/macOS/Windows) NATs containers, so LAN scans are inaccurate; test

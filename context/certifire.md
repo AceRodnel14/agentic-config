@@ -1,5 +1,5 @@
 # certifire
-_Last checkpoint: 2026-12-15_
+_Last checkpoint: 2026-12-31_
 
 ## Session summary
 
@@ -107,8 +107,8 @@ from apps.md; CI includes gitlab-actions `templates/app.yml`.
 
 ## Current work
 
-- GitLab main records 1.0.0 (MR !4), including date-based reminders and the reminder command.
-- Local CI work adds Go and ESLint Code Quality reports and advisory Trivy scans under 1.0.0.
+- Main is at `1.1.1` (includes admin custom SVG app icon and security updates).
+- Open MR `!8` (`ai/1.2.0`) replaces the hue slider with the paired flame-orange hex palette, curated swatches + `#RRGGBB` picker, `Default` mode via `/.well-known/theme.json`, additive `users.theme_color` column (new users default to `default`), and an upper-right user dropdown with `certifire v1.2.0` footer.
 
 ## Gotchas
 - QA stack runs on an `internal: true` network; a `gw` relay (`qa/helpers/fwd.py`) is the only way

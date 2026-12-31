@@ -1,21 +1,21 @@
 :root {
-  --accent: hsl(220 90% 40%);
-  --accent-strong: hsl(220 92% 32%);
-  --accent-soft: hsl(220 80% 94%);
-  --accent-contrast: #fff;
-  --accent-glow: hsl(215 80% 52%);
-  --accent-hi: hsl(213 87% 59%);
-  --accent-lo: hsl(223 100% 20%);
-  --bar-a: hsl(220 90% 38%);
-  --bar-b: hsl(212 92% 44%);
-  --bg: hsl(220 42% 96%);
-  --surface: hsl(220 40% 99%);
-  --surface-2: hsl(220 38% 97%);
-  --hover: hsl(220 45% 93%);
-  --text: #1c1917;
-  --muted: #6b645e;
-  --border: hsl(220 26% 88%);
-  --border-strong: hsl(220 22% 78%);
+  --accent: #124ac4;
+  --accent-strong: #0b399d;
+  --accent-soft: #e3ebfc;
+  --accent-contrast: #ffffff;
+  --accent-glow: #1f70ea;
+  --accent-hi: #3b87ed;
+  --accent-lo: #041d62;
+  --bar-a: #1043b1;
+  --bar-b: #0f66d2;
+  --bg: #f1f3f9;
+  --surface: #fcfcfd;
+  --surface-2: #f5f6fa;
+  --hover: #e6eaf4;
+  --text: #151a23;
+  --muted: #586174;
+  --border: #d9dee8;
+  --border-strong: #b9c0d0;
   --red: #dc2626;
   --amber: #b45309;
   --green: #15803d;
@@ -33,20 +33,23 @@
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme='auto'] {
-    --accent: hsl(220 74% 52%);
-    --accent-strong: hsl(220 80% 62%);
-    --accent-soft: hsl(220 45% 16%);
-    --bar-a: hsl(220 70% 38%);
-    --bar-b: hsl(212 75% 44%);
-    --accent-lo: hsl(223 100% 20%);
-    --bg: hsl(220 28% 8%);
-    --surface: hsl(220 24% 11%);
-    --surface-2: hsl(220 24% 14%);
-    --hover: hsl(220 26% 17%);
-    --text: #efeae6;
-    --muted: #a39a93;
-    --border: hsl(220 22% 20%);
-    --border-strong: hsl(220 20% 29%);
+    --accent: #5787ef;
+    --accent-strong: #6e99f7;
+    --accent-soft: #14213d;
+    --accent-contrast: #0b1017;
+    --accent-glow: #1f70ea;
+    --accent-hi: #3b87ed;
+    --accent-lo: #041d62;
+    --bar-a: #1842a0;
+    --bar-b: #1662c0;
+    --bg: #0f121a;
+    --surface: #141924;
+    --surface-2: #1a202d;
+    --hover: #202737;
+    --text: #eaecf1;
+    --muted: #99a1b2;
+    --border: #252e41;
+    --border-strong: #36425e;
     --red: #f87171;
     --amber: #f5b042;
     --green: #4ade80;
@@ -60,20 +63,23 @@
   }
 }
 :root[data-theme='dark'] {
-  --accent: hsl(220 74% 52%);
-  --accent-strong: hsl(220 80% 62%);
-  --accent-soft: hsl(220 45% 16%);
-  --bar-a: hsl(220 70% 38%);
-  --bar-b: hsl(212 75% 44%);
-  --accent-lo: hsl(223 100% 20%);
-  --bg: hsl(220 28% 8%);
-  --surface: hsl(220 24% 11%);
-  --surface-2: hsl(220 24% 14%);
-  --hover: hsl(220 26% 17%);
-  --text: #efeae6;
-  --muted: #a39a93;
-  --border: hsl(220 22% 20%);
-  --border-strong: hsl(220 20% 29%);
+  --accent: #5787ef;
+  --accent-strong: #6e99f7;
+  --accent-soft: #14213d;
+  --accent-contrast: #0b1017;
+  --accent-glow: #1f70ea;
+  --accent-hi: #3b87ed;
+  --accent-lo: #041d62;
+  --bar-a: #1842a0;
+  --bar-b: #1662c0;
+  --bg: #0f121a;
+  --surface: #141924;
+  --surface-2: #1a202d;
+  --hover: #202737;
+  --text: #eaecf1;
+  --muted: #99a1b2;
+  --border: #252e41;
+  --border-strong: #36425e;
   --red: #f87171;
   --amber: #f5b042;
   --green: #4ade80;
@@ -157,13 +163,16 @@ section > .card + .card, section > .note + .card { margin-top: 16px; }
 .btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
 .btn.block { width: 100%; }
 
-.seg { display: inline-flex; gap: 3px; padding: 3px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
 .auth-card .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
-.seg button { height: 32px; padding: 0 14px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; }
+.seg button { height: 32px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; }
 .seg button.on { background: var(--surface); color: var(--accent); box-shadow: var(--shadow); }
-.hue { -webkit-appearance: none; appearance: none; width: 100%; height: 12px; border-radius: 6px; background: linear-gradient(to right, var(--stops)); }
-.hue::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); border: 3px solid var(--accent); cursor: pointer; }
-.hue::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--surface); border: 3px solid var(--accent); cursor: pointer; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.swatch { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 2px solid var(--border); border-radius: 50%; background: var(--surface); cursor: pointer; transition: border-color 0.12s, transform 0.12s; }
+.swatch:hover { border-color: var(--border-strong); transform: scale(1.05); }
+.swatch.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.color-well { width: 40px; height: 34px; padding: 2px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); cursor: pointer; }
+.hex-input { width: 112px; height: 34px; padding: 0 10px; font-size: 13.5px; }
 
 /* notes and badges */
 .note { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; padding: 10px 14px; border-radius: var(--radius-sm); font-size: 14px; }

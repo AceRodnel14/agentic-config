@@ -1,5 +1,5 @@
 # python-scripts
-_Last checkpoint: 2026-12-15_
+_Last checkpoint: 2026-12-31_
 
 ## Session summary
 
@@ -51,9 +51,7 @@ Local Linux / WSL workstation (visible Google Chrome over WSLg via CDP on `<addr
 
 ## Current work
 
-- GitLab main records 0.17.4. Merged MR !27 fixes X posts with multiple media items and
-  carousels.
-- Local CI work adds downloadable lint reports under 0.17.4.
+- Main is at `0.19.1` (includes `IG_URL`/`X_URL` last-run persistence in `.env`, X self-thread following enabled by default, per-run **Prefer description YYMMDD date** toggle, and TUI shutdown race fix).
 
 ## Gotchas
 - Chrome drops extensions loaded via CDP `Extensions.loadUnpacked` on restart. Either install `media-downloader` once via `chrome://extensions` (Developer mode → Load unpacked) or set `EXTENSION_DIR` in `.env` so scripts reload it via CDP each run.

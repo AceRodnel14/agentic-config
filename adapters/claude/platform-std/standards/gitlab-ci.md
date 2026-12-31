@@ -26,8 +26,13 @@ stages: [validate, build, sync, cleanup]
   linters or rules go there (via its own MR), never as one-off jobs in a repo.
 - Images: `build_container_images_dockerhub` is the default (multi-arch to Docker Hub).
   `_all`, `_no_gitlab` (GitLab registry, GHCR) are kept for future use; `*_amd64` only
-  for amd64-only images. Build stages: `docker build --check`, `docker compose config`,
-  buildx push.
+  for amd64-only images. Root `Dockerfile` builds `<ns>/<repo>`; any root
+  `Dockerfile.<suffix>` builds `<ns>/<repo>-<suffix>` (lowercased, e.g. `Dockerfile.web`
+  → `<ns>/eq-visualizer-web`), supporting all-in-one, multi-container, or both together.
+  Build stages: `docker build --check` (every root Dockerfile), `docker compose config`,
+  `test_build` smoke run (every root Dockerfile), buildx push, and optional `dockerdesc.md` /
+  `dockerdesc.<suffix>.md` descriptions. MR Trivy scanning (`mr_container_scan.yml`) also
+  discovers and scans all root `Dockerfile` and `Dockerfile.*` images.
 - Lint: `lint_all` for app repos, `lint_infra` (no secret scan) for infra repos. Jobs
   run on MR pipelines and the default branch, each only if matching files exist:
   ruff + pytest, golangci-lint + go test, npm lint/typecheck/test/build, hadolint,

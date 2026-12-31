@@ -1,5 +1,5 @@
 # jira-workloginator
-_Last checkpoint: 2026-12-15_
+_Last checkpoint: 2026-12-31_
 
 ## Session summary
 
@@ -72,9 +72,9 @@ CI = gitlab-actions `templates/app.yml`.
 
 ## Decisions and rationale
 - Default colour navy (user, 2026-11-02) so the logo's #2684FF arrows / #0052CC clock stand out:
-  `DEFAULT_HUE` 221 (`web/src/theme.ts`), one shade formula for every hue (bars L23/L18, accent L30,
-  floor L12); `--accent-text` (lighter in dark) for links/badges and `--accent-hover` for the primary
-  button keep WCAG AA in both themes; `theme.test.ts` checks every hue and syncs `styles.css`.
+  paired cobalt hex `DEFAULT_PALETTE` (`web/src/theme.ts`) with curated swatches + `#RRGGBB` picker,
+  4-way mode (`Default` via `/.well-known/theme.json`, `Light`, `Dark`, `Auto`), and custom SVG app icon;
+  `--accent-text` and `--accent-hover` keep WCAG AA in both themes (`theme.test.ts` syncs `styles.css`).
 - /multiple has no "Same as user"; its API email is its own required field (prefill: stored api_email,
   else the `/` author when same_as_user). Saving keeps same_as_user true only when it was true, the
   `/` author is set and equals the API email (`lib/multi.ts` `multiSettingsToSave`): `Validate()`
@@ -106,9 +106,8 @@ CI = gitlab-actions `templates/app.yml`.
 
 ## Current work
 
-- GitLab main records 1.1.0 from merged MR !5, with the daily chart, work-hours settings, per-
-  author non-working days, and compact PDF.
-- Local CI work adds Go and ESLint Code Quality reports and advisory Trivy scans under 1.1.0.
+- Main is at `1.2.1` (includes custom SVG icon and security updates).
+- Open MR `!9` (`ai/1.3.0`) replaces the hue slider with the paired cobalt hex palette, curated swatches + `#RRGGBB` picker, `Default` mode via `/.well-known/theme.json`, and `jira-workloginator v1.3.0` in the Menu dropdown.
 
 ## Gotchas
 - `STORAGE=json` needs a writable `/data` (path fixed); on a dev machine use compose instead of `go run`.

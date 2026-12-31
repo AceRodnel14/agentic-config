@@ -1,5 +1,5 @@
 # docuscrypt
-_Last checkpoint: 2026-12-15_
+_Last checkpoint: 2026-12-31_
 
 ## Session summary
 
@@ -65,8 +65,8 @@ CI = gitlab-actions `templates/app.yml` (from 3.0.0; before: build + sync templa
 
 ## Current work
 
-- GitLab main records 3.0.0 (MR !2). The local lint runner from !3 has also merged.
-- Local CI work adds Go Code Quality and advisory Trivy reports under 3.0.0.
+- Main is at `3.1.1` (includes Appearance panel, browser-saved custom SVG icon, and security updates).
+- Open MR `!7` (`ai/3.2.0`) serves `/.well-known/theme.json`, replaces the hue slider with the paired cyan hex palette + curated swatches + `#RRGGBB` picker + `Default` mode, and moves Appearance into an upper-right `Menu` dropdown with `docuscrypt v3.2.0` footer.
 
 ## Gotchas
 - A `PORT` set in `.env` without a matching port mapping makes the app unreachable under compose.

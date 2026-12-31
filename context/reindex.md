@@ -1,13 +1,14 @@
 # reindex
-_Last checkpoint: 2026-12-15_
+_Last checkpoint: 2026-12-31_
 
 ## Session summary
 
 Self-hosted media archive catalog with a Go server, embedded React/Vite UI, and
 PostgreSQL. Start in `cmd/app/`, `internal/server/`, `internal/store/`, and `web/`.
 Run `./manual_cicd_lint.sh` and use a disposable Compose stack for database or
-backup checks. Reindex is the pilot for the shared GitLab Code Quality, Trivy,
-and PostgreSQL metrics jobs. The released version is 0.1.0.
+backup checks. Reindex supports server-saved appearance (hex palette, `Default` domain mode,
+custom SVG icon), artist profiles, collapsible group rosters, 3-letter language codes
+(`{language}` path template), default storage drives, and `YYMMDD` auto-fill.
 
 ## Purpose
 
@@ -49,9 +50,8 @@ artists, dates, and potential duplicate entries.
 
 ## Current work
 
-- MR !3 is open. Its successful pilot pipeline produced native Code Quality
-  reports, a Trivy report, and PostgreSQL results.
-- The local changelog records this CI-only update under the released 0.1.0 heading.
+- Main is at `0.5.0` (server-saved appearance + custom SVG icon, artist profiles/collapsible groups, 3-letter language codes with `{language}` path tokens, default drive + `YYMMDD` title date auto-fill).
+- Open MR `!9` (`ai/0.6.0`) replaces the hue slider with the paired teal hex palette, curated swatches + `#RRGGBB` picker (`color` field in `/api/appearance`), `Default` mode via `/.well-known/theme.json`, and `reindex v0.6.0` in the Menu dropdown.
 
 ## Gotchas
 

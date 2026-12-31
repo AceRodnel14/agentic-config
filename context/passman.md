@@ -1,5 +1,5 @@
 # passman
-_Last checkpoint: 2026-12-15_
+_Last checkpoint: 2026-12-31_
 
 ## Session summary
 
@@ -21,9 +21,10 @@ Never contacts the internet at runtime.
   `share.go`, `match.go`, `backup.go`, `export.go`, `admin.go`, `theme.go`, `crypto.go`, `resetcli.go`,
   `ipallow.go`, ...), pgx v5, golang.org/x/crypto, yeka/zip.
 - Svelte 5 + Vite UI in `web/` (built into `web/dist`, embedded; sharing dialog in
-  `web/src/components/ShareDialog.svelte`). Theme: `web/src/lib/themeVars.js` (`DEFAULT_HUE` 201,
-  `fitWhite`/`fitOn` contrast fitting), `web/src/app.css` defaults kept in sync by
-  `web/scripts/check-theme.mjs`; `web/public/theme-init.js` sets the theme before first paint.
+  `web/src/components/ShareDialog.svelte`). Theme: `web/src/lib/themeVars.js` (paired ocean-blue
+  hex `DEFAULT_PALETTE` + `paletteFromHex` AA fitting), `web/src/app.css` defaults kept in sync by
+  `web/scripts/check-theme.mjs`; `web/public/theme-init.js` resolves cached `default`/domain mode
+  before first paint; `web/public/.well-known/theme.json` provides the domain default.
 - PWA (1.1.0): `web/public/manifest.json` + `icon-192.png`, `icon-512.png` (transparent),
   `icon-maskable-512.png`, `apple-touch-icon.png` (white bg); head tags in `web/index.html`.
 - Postgres 18 (`postgres:18.6-alpine3.24` in compose); tables created at startup.
@@ -100,8 +101,8 @@ apps.md; CI = gitlab-actions `templates/app.yml` (smoke run on from 1.0.0).
 
 ## Current work
 
-- GitLab main records 1.2.0 from merged MR !7, with read-only password sharing.
-- Local CI work adds Go and ESLint Code Quality reports and advisory Trivy scans under 1.2.0.
+- Main is at `1.3.1` (includes admin custom SVG app icon and security updates).
+- Open MR `!11` (`ai/1.4.0`) replaces the hue slider with the paired ocean-blue hex palette, curated swatches + `#RRGGBB` picker, `Default` mode via `/.well-known/theme.json`, and additive `users.theme_color` column (new users default to `default`; existing user dropdown version footer preserved).
 
 ## Gotchas
 - `POSTGRES_PASSWORD` is fixed once the `pg-data` volume exists; compose refuses a blank one.

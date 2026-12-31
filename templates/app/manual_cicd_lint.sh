@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # manual_cicd_lint.sh - run the CI lint/test jobs locally, one throwaway container per job.
 #
-# Mirrors: gitlab-actions jobs/lint.yml + templates/app.yml @ 81e7cd1
+# Mirrors: gitlab-actions jobs/lint.yml + jobs/docker.yml + templates/app.yml @ 0f63618
 # RULE: update this script together with those files whenever they change (image tags,
 #       scripts, job list, rules:exists globs), and bump the sha above.
 #
@@ -45,7 +45,7 @@ JOB_TABLE=(
   'lint_yaml       alpine:3.24                             -      \.ya?ml$'
   'lint_opentofu   alpine:3.24                             -      \.tf$'
   'lint_secrets    zricethezav/gitleaks:v8.30.1            reset  ALWAYS'
-  'build_check     host                                    -      ^Dockerfile$'
+  'build_check     host                                    -      ^Dockerfile(\..+)?$'
   'compose_config  host                                    -      ^docker-compose\.yml$'
 )
 KNOBS=(RUFF_FORMAT GO_PREPARE HADOLINT_THRESHOLD)
@@ -155,7 +155,16 @@ JOB
 
 # Host jobs: run in the temp export (cwd), like docker.yml's .docker_validate_*.
 host_build_check() {
-  docker build --check .
+  local df
+  local -a dockerfiles=()
+  [ -f Dockerfile ] && dockerfiles+=(Dockerfile)
+  while IFS= read -r df; do
+    [ -n "$df" ] && dockerfiles+=("$df")
+  done < <(find . -maxdepth 1 -type f -name 'Dockerfile.*' | sed 's|^\./||' | sort)
+  for df in "${dockerfiles[@]}"; do
+    echo "Checking $df..."
+    docker build --check -f "$df" .
+  done
 }
 
 host_compose_config() {

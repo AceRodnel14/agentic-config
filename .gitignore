@@ -1,6 +1,7 @@
 .*
 !.gitignore
 !.gitlab-ci.yml
+!.well-known/
 
 __pycache__/
 .pytest_cache/

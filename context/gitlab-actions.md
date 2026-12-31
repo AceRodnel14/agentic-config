@@ -1,5 +1,5 @@
 # gitlab-actions
-_Last checkpoint: 2026-12-15_
+_Last checkpoint: 2026-12-31_
 
 ## Session summary
 
@@ -18,9 +18,10 @@ in `core/standards/gitlab-ci.md`; this file only holds repo specifics.
 - `jobs/conditions.run.yml`: `.dont_run_when_github_sync[_and_tagged]` rule sets
   (currently identical): skip `[SyncWithGitHub` commits and `ai/` branches; run on any
   other branch and on `latest` / `vX.Y` / `vX.Y.Z` tags (nothing else).
-- `jobs/docker.yml`: `.docker_validate_build`, `.docker_validate_compose_file`,
+- `jobs/docker.yml`: `.docker_validate_build` (`docker build --check -f "$df" .` for root `Dockerfile` and every root `Dockerfile.*`), `.docker_validate_compose_file`,
   `.docker_login_{gitlab,dockerhub,ghcr}` (set `IMAGE_NAME` and `TAGS`),
-  `.docker_build_container` (buildx amd64+arm64, push), `..._amd64_only`, `.docker_cleanup`.
+  `.docker_build_container` (buildx amd64+arm64, single multi-tag push per Dockerfile), `..._amd64_only`, `.dockerhub_description` (`dockerdesc.md` + optional `dockerdesc.<suffix>.md`), `.docker_cleanup`.
+- `jobs/mr_container_scan.yml`: triggers on `Dockerfile` or `Dockerfile.*`, scans every discovered root image with Trivy, and merges findings into `.ci-reports/container/trivy.json` and `trivy.html`.
 - `jobs/sync.github.yml`, `jobs/sync.github.remove.sensitive.yml`: alpine + git + rsync.
 - `templates/app.yml` (all-in-one for app repos) with `jobs/conditions.app.yml`
   (`.app_on_release`) and `jobs/smoke.yml` (`.docker_smoke_test`); lint rules share one
@@ -71,15 +72,12 @@ in `core/standards/gitlab-ci.md`; this file only holds repo specifics.
 
 ## Current work
 
-- MRs !9 through !13 are merged. They add downloadable lint and scan reports, fix same-project
-  container scan selection, add Code Quality, and add PostgreSQL summary and finding uploads.
-- Main still labels the report changes Unreleased. The local branch proposes numbered history
-  through 0.5.0 and records its own lint-report CI under that version.
+- Main is at `0.7.0` (bundled MR reports, Code Quality, Trivy container scan, and PostgreSQL scan metrics in `app.yml` and `lint_all.yml`).
+- Open MR `!16` (`ai/0.8.0`) adds automatic multi-container `Dockerfile.<suffix>` → `<ns>/<repo>-<suffix>` discovery across validation, smoke testing, image publishing, MR Trivy scanning, and Docker Hub descriptions (`dockerdesc.<suffix>.md`).
 
 ## Gotchas
 
 - The two rule sets in `conditions.run.yml` are identical.
-- `.docker_build_container` runs one buildx invocation per tag.
 - `alpine:latest` in sync jobs is unpinned.
 - `.docker_login_gitlab` computes `DATE` but never uses it.
 - Infra mirror logs can include private replacement mappings. Keep those logs private.

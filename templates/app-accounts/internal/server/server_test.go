@@ -225,7 +225,7 @@ func TestSetupRegisterLogin(t *testing.T) {
 	alice := e.register("Alice", "password1")
 	m := alice.expect(200, "GET", "/api/state", nil)
 	u := m["user"].(map[string]any)
-	if u["username"] != "Alice" || u["isAdmin"] != false || u["theme"].(map[string]any)["mode"] != "light" {
+	if u["username"] != "Alice" || u["isAdmin"] != false || u["theme"].(map[string]any)["mode"] != "default" {
 		t.Errorf("state user %v", u)
 	}
 	for _, bad := range []string{"ab", "has space", "a/b", strings.Repeat("x", 33), "admin", "ALICE", "alice"} {
@@ -397,17 +397,18 @@ func TestTheme(t *testing.T) {
 	e := newEnv(t)
 	e.setup("adminpass1")
 	c := e.register("joe", "password1")
-	c.expect(204, "PUT", "/api/account/theme", map[string]any{"mode": "dark", "hue": 200})
+	c.expect(204, "PUT", "/api/account/theme", map[string]any{"mode": "dark", "color": "#2563EB"})
 	c.expect(400, "PUT", "/api/account/theme", map[string]any{"mode": "blue"})
-	c.expect(400, "PUT", "/api/account/theme", map[string]any{"mode": "dark", "hue": 360})
-	c.expect(400, "PUT", "/api/account/theme", map[string]any{"mode": "dark", "hue": -1})
+	c.expect(400, "PUT", "/api/account/theme", map[string]any{"mode": "dark", "color": "#123"})
+	c.expect(400, "PUT", "/api/account/theme", map[string]any{"mode": "dark", "color": "2563eb"})
+	c.expect(400, "PUT", "/api/account/theme", map[string]any{"mode": "dark", "color": "#zzzzzz"})
 	th := e.login("joe", "password1").expect(200, "GET", "/api/state", nil)["user"].(map[string]any)["theme"].(map[string]any)
-	if th["mode"] != "dark" || th["hue"].(float64) != 200 {
+	if th["mode"] != "dark" || th["color"] != "#2563eb" {
 		t.Errorf("theme %v", th)
 	}
-	c.expect(204, "PUT", "/api/account/theme", map[string]any{"mode": "auto", "hue": nil})
-	if th := c.expect(200, "GET", "/api/state", nil)["user"].(map[string]any)["theme"].(map[string]any); th["hue"] != nil {
-		t.Errorf("hue not cleared: %v", th)
+	c.expect(204, "PUT", "/api/account/theme", map[string]any{"mode": "default", "color": nil})
+	if th := c.expect(200, "GET", "/api/state", nil)["user"].(map[string]any)["theme"].(map[string]any); th["mode"] != "default" || th["color"] != nil {
+		t.Errorf("theme not reset: %v", th)
 	}
 }
 

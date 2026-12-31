@@ -8,9 +8,12 @@ React + TypeScript (Vite) UI embedded in the binary. Start from agentic-config t
   locally, gitlab-ci.md "Local CI lint"), README with a self-hosting guide, `dockerdesc.md`.
 - `templates/app-web/`: overlay for backend + frontend; copy it over `app/` (replaces
   `Dockerfile` and `.gitlab-ci.yml`, adds `cmd/app/web.go` and `web/`). Includes the theme
-  (light by default, dark/auto selectable; every app sets its own default colour `DEFAULT_HUE`),
-  an "Appearance" item in the upper-right menu that opens the colour/mode picker (saved per
-  browser), shared UI components and ESLint.
+  (`default` by default, reading same-origin `/.well-known/theme.json` so a reverse proxy can set
+  a domain-wide mode while `light`/`dark`/`auto` pin that app locally; every app sets its own
+  paired `{ light, dark }` `#rrggbb` hex palette `DEFAULT_PALETTE`, synced with `styles.css` and
+  WCAG AA-checked by `theme.test.ts`), an "Appearance" item in the upper-right menu with the mode
+  picker, curated hex swatches and a custom `#RRGGBB` picker (saved per browser), shared UI
+  components and ESLint.
 - `templates/app-accounts/`: optional overlay for users: first-run admin setup with a master key
   shown once, register/login/sessions in Postgres, change password, admin user reset, the
   `reset-password` CLI, per-user encryption (Argon2id-wrapped data key + master-key escrow) and
@@ -34,7 +37,8 @@ Starting a new app: copy the folder(s), rename `go.mod.tmpl` to `go.mod`, replac
 `example.com/app` module path everywhere, then `<repo-name>`, `<year>` (LICENSE) and
 `<github-space>` (`AceRodnel14`) placeholders, and `<model>` in the README's AI note; run `go test ./...` (web: `npm --prefix web install`,
 `npm --prefix web run build` first). agentic-config's `tests/test_app_template.py`
-keeps every combination compiling.
+keeps every combination compiling. Web UIs show `<repo-name> v<version>` in a muted footer below
+a divider at the bottom of the upper-right user or `Menu` dropdown (see frontend.md).
 
 ## Database
 - Postgres + pgx (`postgres:18.6-alpine3.24` in compose) is the default database. An app without
